@@ -2,22 +2,34 @@ extends Node3D
 
 const WALK_SPEED := 5.0
 const GRAVITY := 18.0
-const INTERACT_DISTANCE := 3.2
+const INTERACT_DISTANCE := 3.4
+
+const TOOLS := [
+	"Tanpa alat",
+	"Kantong sampah",
+	"Gunting pangkas",
+	"Mesin pangkas dahan",
+	"Mesin potong pohon",
+	"Mesin babat rumput",
+	"Selang air"
+]
 
 var player: CharacterBody3D
-var camera_pivot: Node3D
 var camera: Camera3D
 var hud: CanvasLayer
 var status_label: Label
 var task_label: Label
 var progress_label: Label
+var selected_tool_label: Label
 var interact_button: Button
 var move_vector := Vector2.ZERO
 var score := 0
-var cleaned := 0
+var completed_tasks := 0
 var total_tasks := 0
+var selected_tool := "Kantong sampah"
 var nearby_task: Node3D
 var tasks: Array[Node3D] = []
+var tool_buttons: Array[Button] = []
 
 func _ready() -> void:
 	_build_world()
@@ -52,6 +64,16 @@ func _physics_process(delta: float) -> void:
 		_do_task()
 
 func _build_world() -> void:
+	var ground_body := StaticBody3D.new()
+	ground_body.name = "GroundCollision"
+	var ground_shape := CollisionShape3D.new()
+	var floor_shape := BoxShape3D.new()
+	floor_shape.size = Vector3(42, 0.2, 42)
+	ground_shape.shape = floor_shape
+	ground_shape.position.y = -0.1
+	ground_body.add_child(ground_shape)
+	add_child(ground_body)
+
 	var ground := MeshInstance3D.new()
 	var ground_mesh := PlaneMesh.new()
 	ground_mesh.size = Vector2(42, 42)
@@ -62,9 +84,9 @@ func _build_world() -> void:
 	ground.material_override = grass
 	add_child(ground)
 
-	_add_box(Vector3(0, -0.02, 0), Vector3(10, 0.08, 34), Color(0.72, 0.66, 0.52))
-	_add_box(Vector3(-12, -0.02, 0), Vector3(5, 0.08, 34), Color(0.72, 0.66, 0.52))
-	_add_box(Vector3(12, -0.02, 0), Vector3(5, 0.08, 34), Color(0.72, 0.66, 0.52))
+	_add_box(Vector3(0, 0.015, 0), Vector3(10, 0.08, 34), Color(0.72, 0.66, 0.52))
+	_add_box(Vector3(-12, 0.015, 0), Vector3(5, 0.08, 34), Color(0.72, 0.66, 0.52))
+	_add_box(Vector3(12, 0.015, 0), Vector3(5, 0.08, 34), Color(0.72, 0.66, 0.52))
 
 	for z in [-13.0, -6.0, 2.0, 10.0, 16.0]:
 		_add_tree(Vector3(-16, 0, z))
@@ -76,10 +98,13 @@ func _build_world() -> void:
 	_add_lamp(Vector3(3.5, 0, 6))
 	_add_sign(Vector3(0, 0, -17))
 
-	_add_task(Vector3(-2.0, 0.25, -4.0), "Sampah plastik", "Pungut sampah", Color(0.95, 0.75, 0.12))
-	_add_task(Vector3(2.0, 0.25, 1.0), "Sampah kertas", "Pungut sampah", Color(0.82, 0.82, 0.78))
-	_add_task(Vector3(-2.5, 0.25, 8.0), "Rumput liar", "Rapikan rumput", Color(0.18, 0.75, 0.18))
-	_add_task(Vector3(2.5, 0.25, 13.0), "Tanaman kering", "Siram tanaman", Color(0.2, 0.65, 0.95))
+	_add_task(Vector3(-2.0, 0.3, -4.0), "Sampah plastik", "Kantong sampah", Color(0.95, 0.75, 0.12))
+	_add_task(Vector3(2.0, 0.3, 1.0), "Sampah kertas", "Kantong sampah", Color(0.82, 0.82, 0.78))
+	_add_task(Vector3(-2.5, 0.3, 6.0), "Tanaman perlu dirapikan", "Gunting pangkas", Color(0.18, 0.75, 0.18))
+	_add_task(Vector3(2.5, 0.3, 10.0), "Dahan kecil mengganggu", "Mesin pangkas dahan", Color(0.75, 0.48, 0.18))
+	_add_task(Vector3(-2.5, 0.3, 13.0), "Pohon perlu dipotong", "Mesin potong pohon", Color(0.42, 0.28, 0.12))
+	_add_task(Vector3(4.0, 0.3, -5.0), "Rumput liar", "Mesin babat rumput", Color(0.12, 0.82, 0.22))
+	_add_task(Vector3(2.5, 0.3, -12.0), "Tanaman kering", "Selang air", Color(0.2, 0.65, 0.95))
 
 	var world_env := WorldEnvironment.new()
 	var environment := Environment.new()
@@ -101,16 +126,26 @@ func _build_player() -> void:
 	player.position = Vector3(0, 1.0, 15)
 	add_child(player)
 
-	var capsule := MeshInstance3D.new()
-	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.38
-	mesh.height = 1.7
-	capsule.mesh = mesh
+	var body := MeshInstance3D.new()
+	var body_mesh := CapsuleMesh.new()
+	body_mesh.radius = 0.38
+	body_mesh.height = 1.7
+	body.mesh = body_mesh
 	var uniform := StandardMaterial3D.new()
-	uniform.albedo_color = Color(0.05, 0.42, 0.16)
-	capsule.material_override = uniform
-	capsule.position.y = 0.85
-	player.add_child(capsule)
+	uniform.albedo_color = Color(0.04, 0.38, 0.14)
+	body.material_override = uniform
+	body.position.y = 0.85
+	player.add_child(body)
+
+	var vest := MeshInstance3D.new()
+	var vest_mesh := BoxMesh.new()
+	vest_mesh.size = Vector3(0.78, 0.52, 0.42)
+	vest.mesh = vest_mesh
+	var vest_material := StandardMaterial3D.new()
+	vest_material.albedo_color = Color(0.82, 0.88, 0.12)
+	vest.material_override = vest_material
+	vest.position = Vector3(0, 1.0, -0.03)
+	player.add_child(vest)
 
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
@@ -131,41 +166,62 @@ func _build_player() -> void:
 	collision.position.y = 0.85
 	player.add_child(collision)
 
-	camera_pivot = Node3D.new()
-	camera_pivot.position = Vector3(0, 3.4, 6.5)
-	player.add_child(camera_pivot)
+	var camera_rig := Node3D.new()
+	camera_rig.position = Vector3(0, 3.4, 6.5)
+	player.add_child(camera_rig)
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 1.0, 7.5)
 	camera.look_at_from_position(camera.position, Vector3(0, 1.0, 0))
 	camera.current = true
-	camera_pivot.add_child(camera)
+	camera_rig.add_child(camera)
 
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
 	add_child(hud)
+
 	var panel := PanelContainer.new()
-	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(330, 112)
+	panel.position = Vector2(16, 16)
+	panel.custom_minimum_size = Vector2(330, 120)
 	hud.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
 	var heading := Label.new()
-	heading.text = "LASKAR HIJAU  |  RAWAT TAMAN"
-	heading.add_theme_font_size_override("font_size", 20)
+	heading.text = "LASKAR HIJAU | RAWAT TAMAN"
+	heading.add_theme_font_size_override("font_size", 19)
 	column.add_child(heading)
 	status_label = Label.new()
 	column.add_child(status_label)
 	progress_label = Label.new()
 	column.add_child(progress_label)
+	selected_tool_label = Label.new()
+	column.add_child(selected_tool_label)
+
 	task_label = Label.new()
 	task_label.position = Vector2(18, 145)
-	task_label.add_theme_font_size_override("font_size", 18)
+	task_label.add_theme_font_size_override("font_size", 17)
 	hud.add_child(task_label)
+
+	var tool_panel := PanelContainer.new()
+	tool_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	tool_panel.position = Vector2(12, -184)
+	tool_panel.custom_minimum_size = Vector2(0, 62)
+	hud.add_child(tool_panel)
+	var tool_row := HBoxContainer.new()
+	tool_row.add_theme_constant_override("separation", 5)
+	tool_panel.add_child(tool_row)
+	for tool_name in TOOLS:
+		var button := Button.new()
+		button.text = _short_tool_name(tool_name)
+		button.custom_minimum_size = Vector2(90, 54)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_select_tool.bind(tool_name))
+		tool_row.add_child(button)
+		tool_buttons.append(button)
 
 	var controls := HBoxContainer.new()
 	controls.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	controls.position = Vector2(18, -112)
-	controls.add_theme_constant_override("separation", 8)
+	controls.position = Vector2(16, -104)
+	controls.add_theme_constant_override("separation", 6)
 	hud.add_child(controls)
 	_add_move_button(controls, "◀", Vector2(-1, 0))
 	_add_move_button(controls, "▲", Vector2(0, -1))
@@ -174,16 +230,39 @@ func _build_hud() -> void:
 
 	interact_button = Button.new()
 	interact_button.text = "KERJAKAN"
-	interact_button.custom_minimum_size = Vector2(150, 64)
+	interact_button.custom_minimum_size = Vector2(142, 64)
 	interact_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	interact_button.position = Vector2(-172, -92)
+	interact_button.position = Vector2(-158, -94)
 	interact_button.pressed.connect(_do_task)
 	hud.add_child(interact_button)
+	_refresh_tool_buttons()
+
+func _short_tool_name(tool_name: String) -> String:
+	match tool_name:
+		"Tanpa alat": return "Kosong"
+		"Kantong sampah": return "Kantong"
+		"Gunting pangkas": return "Gunting"
+		"Mesin pangkas dahan": return "Pangkas dahan"
+		"Mesin potong pohon": return "Potong pohon"
+		"Mesin babat rumput": return "Babat rumput"
+		"Selang air": return "Selang"
+	return tool_name
+
+func _select_tool(tool_name: String) -> void:
+	selected_tool = tool_name
+	_refresh_tool_buttons()
+	_update_nearby_task()
+
+func _refresh_tool_buttons() -> void:
+	for i in range(tool_buttons.size()):
+		tool_buttons[i].modulate = Color(0.65, 1.0, 0.65) if TOOLS[i] == selected_tool else Color.WHITE
+	if is_instance_valid(selected_tool_label):
+		selected_tool_label.text = "Alat aktif: " + selected_tool
 
 func _add_move_button(parent: HBoxContainer, caption: String, axis: Vector2) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(62, 62)
+	button.custom_minimum_size = Vector2(58, 58)
 	button.button_down.connect(func(): move_vector = axis)
 	button.button_up.connect(func(): move_vector = Vector2.ZERO)
 	parent.add_child(button)
@@ -233,11 +312,11 @@ func _add_lamp(pos: Vector3) -> void:
 func _add_sign(pos: Vector3) -> void:
 	_add_box(pos + Vector3(0, 1.3, 0), Vector3(3.2, 1.3, 0.16), Color(0.04, 0.32, 0.12))
 
-func _add_task(pos: Vector3, title: String, action: String, color: Color) -> void:
+func _add_task(pos: Vector3, title: String, required_tool: String, color: Color) -> void:
 	var task := Node3D.new()
 	task.position = pos
 	task.set_meta("title", title)
-	task.set_meta("action", action)
+	task.set_meta("required_tool", required_tool)
 	task.set_meta("done", false)
 	add_child(task)
 	var marker := MeshInstance3D.new()
@@ -265,8 +344,11 @@ func _update_nearby_task() -> void:
 			nearest = distance
 			nearby_task = task
 	if is_instance_valid(nearby_task):
-		task_label.text = "Tugas: " + str(nearby_task.get_meta("title")) + " — " + str(nearby_task.get_meta("action"))
-		interact_button.disabled = false
+		var required := str(nearby_task.get_meta("required_tool"))
+		task_label.text = "Tugas: " + str(nearby_task.get_meta("title")) + " | Perlu: " + required
+		interact_button.disabled = selected_tool != required
+		if selected_tool != required:
+			task_label.text += " | Pilih alat yang sesuai."
 	else:
 		task_label.text = "Dekati penanda tugas untuk mulai bekerja."
 		interact_button.disabled = true
@@ -274,13 +356,17 @@ func _update_nearby_task() -> void:
 func _do_task() -> void:
 	if not is_instance_valid(nearby_task):
 		return
+	var required := str(nearby_task.get_meta("required_tool"))
+	if selected_tool != required:
+		return
 	nearby_task.set_meta("done", true)
 	nearby_task.queue_free()
 	score += 100
-	cleaned += 1
+	completed_tasks += 1
 	_update_hud()
 	_update_nearby_task()
 
 func _update_hud() -> void:
-	status_label.text = "Petugas taman  |  Poin: " + str(score)
-	progress_label.text = "Tugas selesai: " + str(cleaned) + "/" + str(total_tasks)
+	status_label.text = "Petugas taman | Poin: " + str(score)
+	progress_label.text = "Misi selesai: " + str(completed_tasks) + "/" + str(total_tasks)
+	_refresh_tool_buttons()
