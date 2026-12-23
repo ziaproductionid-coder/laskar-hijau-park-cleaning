@@ -49,6 +49,8 @@ var player_model: Node3D
 var model_animation_player: AnimationPlayer
 var idle_animation_name := ""
 var walk_animation_name := ""
+var run_animation_name := ""
+var work_animation_name := ""
 var work_animation_time := 0.0
 
 func _ready() -> void:
@@ -57,12 +59,13 @@ func _ready() -> void:
 	_build_hud()
 	_update_hud()
 
-func _process(_delta: float) -> void:
-	# Kamera berada di root scene, bukan anak karakter, agar yaw kamera
-	# tidak ikut berputar setiap kali karakter menghadap arah gerak.
+func _process(delta: float) -> void:
+	# Kamera berada di root scene, bukan anak karakter. Ikuti pemain dengan
+	# damping halus agar gerakan kamera terasa lebih sinematik di perangkat sentuh.
 	if is_instance_valid(player) and is_instance_valid(camera_rig):
-		camera_rig.global_position = player.global_position + Vector3(0, 2.8, 0)
-	game_clock += get_process_delta_time()
+		var camera_target := player.global_position + Vector3(0, 2.8, 0)
+		camera_rig.global_position = camera_rig.global_position.lerp(camera_target, 1.0 - exp(-7.5 * delta))
+	game_clock += delta
 	for task in tasks:
 		if is_instance_valid(task) and not task.get_meta("done"):
 			var visual := task.get_node_or_null("Visual") as Node3D
@@ -86,8 +89,11 @@ func _physics_process(delta: float) -> void:
 	var right := Vector3(-forward.z, 0.0, forward.x)
 	var direction := (right * input_dir.x + forward * input_dir.y).normalized()
 	var speed := RUN_SPEED if is_running else WALK_SPEED
-	player.velocity.x = direction.x * speed
-	player.velocity.z = direction.z * speed
+	# Akselerasi dan deselerasi bertahap menghindari gerakan robotik yang
+	# langsung mencapai kecepatan penuh setiap joystick disentuh.
+	var acceleration := 13.0 if direction.length() > 0.1 else 18.0
+	player.velocity.x = move_toward(player.velocity.x, direction.x * speed, acceleration * delta)
+	player.velocity.z = move_toward(player.velocity.z, direction.z * speed, acceleration * delta)
 	if not player.is_on_floor():
 		player.velocity.y -= GRAVITY * delta
 	else:
@@ -134,6 +140,7 @@ func _build_world() -> void:
 	_add_lamp(Vector3(-3.5, 0, -8))
 	_add_lamp(Vector3(3.5, 0, 6))
 	_add_sign(Vector3(0, 0, -17))
+	_build_realistic_park_details()
 
 	_add_task(Vector3(-2.0, 0.3, -4.0), "Sampah plastik", "Kantong sampah", Color(0.95, 0.75, 0.12))
 	_add_task(Vector3(2.0, 0.3, 1.0), "Sampah kertas", "Kantong sampah", Color(0.82, 0.82, 0.78))
@@ -149,13 +156,141 @@ func _build_world() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.78, 0.84, 0.92)
 	environment.ambient_light_energy = 0.8
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.05
+	environment.tonemap_white = 1.15
+	world_env.name = "WorldEnvironment"
 	world_env.environment = environment
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	sun.light_energy = 1.1
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 45.0
+	sun.light_angular_distance = 0.35
+	sun.name = "DirectionalLight3D"
 	add_child(sun)
+
+
+func _build_realistic_park_details() -> void:
+	# Lapisan taman tambahan: tepian jalur, bed tanaman, semak, bunga,
+	# batu alam dan detail vegetasi. Dibuat ringan agar tetap ramah Android.
+	var path_edge := _uniform_material(Color(0.48, 0.43, 0.34))
+	var hedge_mat := _uniform_material(Color(0.075, 0.27, 0.105))
+	var hedge_light := _uniform_material(Color(0.12, 0.39, 0.14))
+	var soil_mat := _uniform_material(Color(0.24, 0.16, 0.095))
+	var flower_colors: Array[Color] = [
+		Color(0.92, 0.36, 0.30), Color(0.98, 0.76, 0.20),
+		Color(0.82, 0.56, 0.82), Color(0.95, 0.88, 0.70)
+	]
+	# Tepi jalur batu memberi batas visual antara rumput dan pedestrian.
+	for side in [-1.0, 1.0]:
+		_add_box(Vector3(side * 5.12, 0.045, 0), Vector3(0.16, 0.12, 34), path_edge)
+		# Bed tanaman memanjang di sisi jalur.
+		_add_box(Vector3(side * 8.3, 0.08, 0), Vector3(1.7, 0.12, 30), soil_mat)
+		for i in range(18):
+			var z := -14.0 + float(i) * 1.65
+			_add_shrub(Vector3(side * (7.7 + float(i % 3) * 0.32), 0.12, z), 0.42 + float(i % 2) * 0.12, hedge_mat, hedge_light)
+			if i % 3 == 0:
+				_add_flower_clump(Vector3(side * 8.55, 0.15, z + 0.5), flower_colors[i % flower_colors.size()])
+	# Tanaman hias rendah di sekitar bangku dan area terbuka.
+	for i in range(14):
+		var x := -4.4 + float(i % 7) * 1.45
+		var z := -14.0 + float(i / 7) * 27.0
+		_add_shrub(Vector3(x, 0.08, z), 0.32, hedge_mat, hedge_light)
+	# Batu kecil dan rumpun rumput liar sebagai detail permukaan.
+	for i in range(42):
+		var x := -15.0 + float((i * 17) % 29)
+		var z := -15.0 + float((i * 11) % 30)
+		if absf(x) < 5.7:
+			continue
+		var pebble := MeshInstance3D.new()
+		var pebble_mesh := SphereMesh.new()
+		pebble_mesh.radius = 0.10 + float(i % 3) * 0.025
+		pebble_mesh.height = 0.07 + float(i % 2) * 0.025
+		pebble.mesh = pebble_mesh
+		pebble.position = Vector3(x, 0.035, z)
+		pebble.rotation.y = float(i) * 0.71
+		pebble.material_override = _uniform_material(Color(0.36, 0.34, 0.29))
+		add_child(pebble)
+	# Beberapa pohon memiliki tajuk berlapis agar tidak tampak seperti bola tunggal.
+	for pos in [Vector3(-16, 0, -9), Vector3(16, 0, 5), Vector3(-16, 0, 14), Vector3(16, 0, -14)]:
+		_add_tree_detail(pos)
+
+	# Kabut tipis jarak jauh dan bayangan lembut menambah kedalaman suasana.
+	var environment_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if environment_node and environment_node.environment:
+		environment_node.environment.fog_enabled = true
+		environment_node.environment.fog_light_color = Color(0.68, 0.77, 0.68)
+		environment_node.environment.fog_density = 0.006
+	var sun := get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+	if sun:
+		sun.shadow_enabled = true
+		sun.directional_shadow_max_distance = 45.0
+		sun.light_angular_distance = 0.35
+
+func _add_shrub(pos: Vector3, size: float, base_material: Material, light_material: Material) -> void:
+	for i in range(3):
+		var leaf := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = size * (0.52 if i == 1 else 0.43)
+		mesh.height = size * (0.85 if i == 1 else 0.72)
+		leaf.mesh = mesh
+		leaf.position = pos + Vector3((float(i) - 1.0) * size * 0.42, size * (0.30 + float(i % 2) * 0.12), 0)
+		leaf.material_override = light_material if i == 1 else base_material
+		add_child(leaf)
+
+func _add_flower_clump(pos: Vector3, flower_color: Color) -> void:
+	var stem_material := _uniform_material(Color(0.10, 0.30, 0.09))
+	var petal_material := _uniform_material(flower_color)
+	for i in range(5):
+		var stem := MeshInstance3D.new()
+		var stem_mesh := CylinderMesh.new()
+		stem_mesh.top_radius = 0.012
+		stem_mesh.bottom_radius = 0.018
+		stem_mesh.height = 0.30 + float(i % 2) * 0.08
+		stem.mesh = stem_mesh
+		stem.position = pos + Vector3((float(i) - 2.0) * 0.09, 0.16, 0)
+		stem.material_override = stem_material
+		add_child(stem)
+		var bloom := MeshInstance3D.new()
+		var bloom_mesh := SphereMesh.new()
+		bloom_mesh.radius = 0.075
+		bloom_mesh.height = 0.07
+		bloom.mesh = bloom_mesh
+		bloom.position = stem.position + Vector3(0, 0.17, 0)
+		bloom.material_override = petal_material
+		add_child(bloom)
+
+func _add_tree_detail(pos: Vector3) -> void:
+	var trunk_material := _uniform_material(Color(0.25, 0.14, 0.075))
+	var leaf_materials: Array[Material] = [
+		_uniform_material(Color(0.055, 0.25, 0.085)),
+		_uniform_material(Color(0.085, 0.34, 0.11)),
+		_uniform_material(Color(0.13, 0.40, 0.14))
+	]
+	for branch_index in range(3):
+		var branch := MeshInstance3D.new()
+		var branch_mesh := CylinderMesh.new()
+		branch_mesh.top_radius = 0.055
+		branch_mesh.bottom_radius = 0.11
+		branch_mesh.height = 1.55
+		branch.mesh = branch_mesh
+		branch.position = pos + Vector3(0, 2.35, 0)
+		branch.rotation_degrees = Vector3(0, float(branch_index) * 120.0, 48.0)
+		branch.material_override = trunk_material
+		add_child(branch)
+	for i in range(7):
+		var crown := MeshInstance3D.new()
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 0.85 + float(i % 3) * 0.12
+		crown_mesh.height = 1.35 + float(i % 2) * 0.18
+		crown.mesh = crown_mesh
+		var angle := float(i) * TAU / 7.0
+		crown.position = pos + Vector3(cos(angle) * 0.72, 3.05 + float(i % 3) * 0.30, sin(angle) * 0.72)
+		crown.material_override = leaf_materials[i % leaf_materials.size()]
+		add_child(crown)
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -179,8 +314,12 @@ func _build_player() -> void:
 				var lower_name := animation_name.to_lower()
 				if idle_animation_name == "" and "idle" in lower_name:
 					idle_animation_name = animation_name
-				if walk_animation_name == "" and "walk" in lower_name:
+				if walk_animation_name == "" and ("walk" in lower_name or "jog" in lower_name):
 					walk_animation_name = animation_name
+				if run_animation_name == "" and ("run" in lower_name or "sprint" in lower_name):
+					run_animation_name = animation_name
+				if work_animation_name == "" and ("work" in lower_name or "cut" in lower_name or "prune" in lower_name):
+					work_animation_name = animation_name
 	else:
 		push_warning("Model Arjun tidak ditemukan; periksa assets/arjun_laskar.glb")
 
@@ -323,7 +462,7 @@ func _add_laskar_uniform_details(root: Node3D) -> void:
 		sleeve_mesh.inner_radius = maxf(w * 0.075, 0.045)
 		sleeve_mesh.outer_radius = sleeve_mesh.inner_radius + 0.009
 		sleeve_band.mesh = sleeve_mesh
-		sleeve_band.rotation.x = PI / 2.0
+		sleeve_band.rotation.y = PI / 2.0
 		sleeve_band.position = Vector3(cx + side * w * 0.315, low_y + h * 0.715, front_z * 0.70)
 		sleeve_band.material_override = reflective
 		root.add_child(sleeve_band)
@@ -366,6 +505,46 @@ func _add_laskar_uniform_details(root: Node3D) -> void:
 	patch_mark.position = patch.position + Vector3(0, h * 0.008, 0.01)
 	patch_mark.material_override = reflective
 	root.add_child(patch_mark)
+
+	# Tulisan identitas kecil di dada kiri dan emblem daun kuning di dada kanan.
+	var pjlp_text := Label3D.new()
+	pjlp_text.name = "TulisanPJLP"
+	pjlp_text.text = "PJLP"
+	pjlp_text.font_size = 18
+	pjlp_text.pixel_size = 0.0028
+	pjlp_text.modulate = Color(0.96, 0.97, 0.90)
+	pjlp_text.rotation.y = PI
+	pjlp_text.position = patch.position + Vector3(0, -h * 0.003, 0.018)
+	root.add_child(pjlp_text)
+
+	var leaf_patch := MeshInstance3D.new()
+	var leaf_patch_mesh := BoxMesh.new()
+	leaf_patch_mesh.size = Vector3(w * 0.082, h * 0.052, 0.014)
+	leaf_patch.mesh = leaf_patch_mesh
+	leaf_patch.position = Vector3(cx + w * 0.12, low_y + h * 0.70, front_z * 0.91)
+	leaf_patch.material_override = _uniform_material(Color(0.96, 0.72, 0.08))
+	root.add_child(leaf_patch)
+	for leaf_index in range(3):
+		var leaf_mark := MeshInstance3D.new()
+		var leaf_mesh := SphereMesh.new()
+		leaf_mesh.radius = 0.5
+		leaf_mesh.height = 1.0
+		leaf_mark.mesh = leaf_mesh
+		leaf_mark.scale = Vector3(w * 0.018, h * 0.012, 0.004)
+		leaf_mark.position = leaf_patch.position + Vector3((float(leaf_index) - 1.0) * w * 0.018, float(leaf_index % 2) * h * 0.009, 0.012)
+		leaf_mark.rotation.z = -0.45 + float(leaf_index) * 0.45
+		leaf_mark.material_override = dark_green
+		root.add_child(leaf_mark)
+
+	# Identitas instansi pada punggung seragam.
+	var back_text := Label3D.new()
+	back_text.name = "TulisanDinasPertamanan"
+	back_text.text = "DINAS PERTAMANAN DAN HUTAN KOTA\nPROVINSI DKI JAKARTA"
+	back_text.font_size = 22
+	back_text.pixel_size = 0.0024
+	back_text.modulate = Color(0.92, 0.96, 0.90)
+	back_text.position = Vector3(cx, low_y + h * 0.70, -front_z * 0.91)
+	root.add_child(back_text)
 
 func _uniform_material(color: Color, metallic: float = 0.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -749,9 +928,15 @@ func _update_character_animation() -> void:
 	if not is_instance_valid(model_animation_player):
 		return
 	var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.35
-	var target_animation := walk_animation_name if moving else idle_animation_name
+	var target_animation := idle_animation_name
+	if work_animation_time > 0.0 and work_animation_name != "":
+		target_animation = work_animation_name
+	elif moving and is_running and run_animation_name != "":
+		target_animation = run_animation_name
+	elif moving:
+		target_animation = walk_animation_name
 	if target_animation != "" and model_animation_player.current_animation != target_animation:
-		model_animation_player.play(target_animation, 0.18)
+		model_animation_player.play(target_animation, 0.16)
 
 func _ensure_held_tool() -> void:
 	if not is_instance_valid(player):
@@ -854,7 +1039,9 @@ func _tool_torus(radius: float, thickness: float) -> TorusMesh:
 	return mesh
 
 func _play_work_animation() -> void:
-	work_animation_time = 0.65
+	work_animation_time = 0.85
+	if is_instance_valid(model_animation_player) and work_animation_name != "":
+		model_animation_player.play(work_animation_name, 0.08)
 	if animated_arms.size() >= 2:
 		var arm := animated_arms[1]
 		var tween := create_tween()
@@ -866,7 +1053,7 @@ func _play_work_animation() -> void:
 		tool_tween.tween_property(held_tool, "rotation:z", -0.5, 0.16)
 		tool_tween.tween_property(held_tool, "rotation:z", 0.22, 0.18)
 		tool_tween.tween_property(held_tool, "rotation:z", 0.0, 0.20)
-	var timer := get_tree().create_timer(0.65)
+	var timer := get_tree().create_timer(0.85)
 	timer.timeout.connect(func(): work_animation_time = 0.0)
 
 func _update_hud() -> void:
