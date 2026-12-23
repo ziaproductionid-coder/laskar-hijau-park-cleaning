@@ -1,6 +1,7 @@
 extends Node3D
 
-const WALK_SPEED := 5.0
+const WALK_SPEED := 4.2
+const RUN_SPEED := 7.0
 const GRAVITY := 18.0
 const INTERACT_DISTANCE := 3.4
 
@@ -16,6 +17,12 @@ const TOOLS := [
 
 var player: CharacterBody3D
 var camera: Camera3D
+var camera_rig: Node3D
+var camera_pitch := -0.22
+var camera_touch_id := -1
+var camera_last_pos := Vector2.ZERO
+var run_button: Button
+var is_running := false
 var hud: CanvasLayer
 var status_label: Label
 var task_label: Label
@@ -43,16 +50,20 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player):
 		return
-	var direction := Vector3(move_vector.x, 0.0, move_vector.y)
-	if direction.length() < 0.05:
-		direction = Vector3(
-			Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-			0.0,
-			Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
-		)
-	direction = direction.normalized()
-	player.velocity.x = direction.x * WALK_SPEED
-	player.velocity.z = direction.z * WALK_SPEED
+	var input_dir := Vector2(
+		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
+		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
+	)
+	if move_vector.length() > 0.05:
+		input_dir = move_vector
+	input_dir = input_dir.limit_length(1.0)
+	var yaw := camera_rig.rotation.y if is_instance_valid(camera_rig) else 0.0
+	var forward := Vector3(sin(yaw), 0.0, cos(yaw))
+	var right := Vector3(forward.z, 0.0, -forward.x)
+	var direction := (right * input_dir.x + forward * input_dir.y).normalized()
+	var speed := RUN_SPEED if is_running else WALK_SPEED
+	player.velocity.x = direction.x * speed
+	player.velocity.z = direction.z * speed
 	if not player.is_on_floor():
 		player.velocity.y -= GRAVITY * delta
 	else:
@@ -166,12 +177,14 @@ func _build_player() -> void:
 	collision.position.y = 0.85
 	player.add_child(collision)
 
-	var camera_rig := Node3D.new()
-	camera_rig.position = Vector3(0, 3.4, 6.5)
+	camera_rig = Node3D.new()
+	camera_rig.name = "FollowCameraRig"
+	camera_rig.position = Vector3(0, 2.8, 0)
+	camera_rig.rotation.x = camera_pitch
 	player.add_child(camera_rig)
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 1.0, 7.5)
-	camera.look_at_from_position(camera.position, Vector3(0, 1.0, 0))
+	camera.position = Vector3(0, 0.2, 6.2)
+	camera.look_at_from_position(camera.position, Vector3(0, 0.2, 0))
 	camera.current = true
 	camera_rig.add_child(camera)
 
@@ -218,15 +231,23 @@ func _build_hud() -> void:
 		tool_row.add_child(button)
 		tool_buttons.append(button)
 
-	var controls := HBoxContainer.new()
-	controls.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	controls.position = Vector2(16, -104)
-	controls.add_theme_constant_override("separation", 6)
-	hud.add_child(controls)
-	_add_move_button(controls, "◀", Vector2(-1, 0))
-	_add_move_button(controls, "▲", Vector2(0, -1))
-	_add_move_button(controls, "▼", Vector2(0, 1))
-	_add_move_button(controls, "▶", Vector2(1, 0))
+	var joystick_hint := Label.new()
+	joystick_hint.text = "GESER KIRI: GERAK  |  GESER KANAN: KAMERA"
+	joystick_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick_hint.position = Vector2(18, -142)
+	hud.add_child(joystick_hint)
+
+	run_button = Button.new()
+	run_button.text = "LARI"
+	run_button.custom_minimum_size = Vector2(92, 58)
+	run_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	run_button.position = Vector2(-258, -92)
+	run_button.toggle_mode = true
+	run_button.toggled.connect(func(active: bool):
+		is_running = active
+		run_button.text = "JALAN" if active else "LARI"
+	)
+	hud.add_child(run_button)
 
 	interact_button = Button.new()
 	interact_button.text = "KERJAKAN"
@@ -259,13 +280,34 @@ func _refresh_tool_buttons() -> void:
 	if is_instance_valid(selected_tool_label):
 		selected_tool_label.text = "Alat aktif: " + selected_tool
 
-func _add_move_button(parent: HBoxContainer, caption: String, axis: Vector2) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(58, 58)
-	button.button_down.connect(func(): move_vector = axis)
-	button.button_up.connect(func(): move_vector = Vector2.ZERO)
-	parent.add_child(button)
+func _input(event: InputEvent) -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.position.x >= viewport_size.x * 0.48 and event.position.y < viewport_size.y - 115:
+				camera_touch_id = event.index
+				camera_last_pos = event.position
+		elif event.index == camera_touch_id:
+			camera_touch_id = -1
+	elif event is InputEventScreenDrag and event.index == camera_touch_id:
+		_rotate_camera(event.position - camera_last_pos)
+		camera_last_pos = event.position
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and event.position.x >= viewport_size.x * 0.48 and event.position.y < viewport_size.y - 115:
+			camera_touch_id = 99
+			camera_last_pos = event.position
+		elif not event.pressed and camera_touch_id == 99:
+			camera_touch_id = -1
+	elif event is InputEventMouseMotion and camera_touch_id == 99 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_rotate_camera(event.position - camera_last_pos)
+		camera_last_pos = event.position
+
+func _rotate_camera(delta: Vector2) -> void:
+	if not is_instance_valid(camera_rig):
+		return
+	camera_rig.rotation.y -= delta.x * 0.006
+	camera_pitch = clamp(camera_pitch - delta.y * 0.004, -0.85, 0.18)
+	camera_rig.rotation.x = camera_pitch
 
 func _add_box(pos: Vector3, size: Vector3, color: Color) -> void:
 	var node := MeshInstance3D.new()
