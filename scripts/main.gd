@@ -49,6 +49,8 @@ var player_model: Node3D
 var model_animation_player: AnimationPlayer
 var idle_animation_name := ""
 var walk_animation_name := ""
+var run_animation_name := ""
+var work_animation_name := ""
 var work_animation_time := 0.0
 
 func _ready() -> void:
@@ -312,8 +314,12 @@ func _build_player() -> void:
 				var lower_name := animation_name.to_lower()
 				if idle_animation_name == "" and "idle" in lower_name:
 					idle_animation_name = animation_name
-				if walk_animation_name == "" and "walk" in lower_name:
+				if walk_animation_name == "" and ("walk" in lower_name or "jog" in lower_name):
 					walk_animation_name = animation_name
+				if run_animation_name == "" and ("run" in lower_name or "sprint" in lower_name):
+					run_animation_name = animation_name
+				if work_animation_name == "" and ("work" in lower_name or "cut" in lower_name or "prune" in lower_name):
+					work_animation_name = animation_name
 	else:
 		push_warning("Model Arjun tidak ditemukan; periksa assets/arjun_laskar.glb")
 
@@ -882,9 +888,15 @@ func _update_character_animation() -> void:
 	if not is_instance_valid(model_animation_player):
 		return
 	var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.35
-	var target_animation := walk_animation_name if moving else idle_animation_name
+	var target_animation := idle_animation_name
+	if work_animation_time > 0.0 and work_animation_name != "":
+		target_animation = work_animation_name
+	elif moving and is_running and run_animation_name != "":
+		target_animation = run_animation_name
+	elif moving:
+		target_animation = walk_animation_name
 	if target_animation != "" and model_animation_player.current_animation != target_animation:
-		model_animation_player.play(target_animation, 0.18)
+		model_animation_player.play(target_animation, 0.16)
 
 func _ensure_held_tool() -> void:
 	if not is_instance_valid(player):
@@ -987,7 +999,9 @@ func _tool_torus(radius: float, thickness: float) -> TorusMesh:
 	return mesh
 
 func _play_work_animation() -> void:
-	work_animation_time = 0.65
+	work_animation_time = 0.85
+	if is_instance_valid(model_animation_player) and work_animation_name != "":
+		model_animation_player.play(work_animation_name, 0.08)
 	if animated_arms.size() >= 2:
 		var arm := animated_arms[1]
 		var tween := create_tween()
@@ -999,7 +1013,7 @@ func _play_work_animation() -> void:
 		tool_tween.tween_property(held_tool, "rotation:z", -0.5, 0.16)
 		tool_tween.tween_property(held_tool, "rotation:z", 0.22, 0.18)
 		tool_tween.tween_property(held_tool, "rotation:z", 0.0, 0.20)
-	var timer := get_tree().create_timer(0.65)
+	var timer := get_tree().create_timer(0.85)
 	timer.timeout.connect(func(): work_animation_time = 0.0)
 
 func _update_hud() -> void:
