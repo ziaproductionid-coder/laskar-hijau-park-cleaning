@@ -95,7 +95,7 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 0.1:
 		# Model karakter menghadap sumbu -Z; gunakan arah hadap yang sama
 		# dengan vektor gerak agar tidak terlihat berjalan mundur.
-		player.rotation.y = atan2(direction.x, -direction.z)
+		player.rotation.y = atan2(-direction.x, -direction.z)
 	player.move_and_slide()
 	if Input.is_action_just_pressed("interact"):
 		_do_task()
