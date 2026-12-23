@@ -35,6 +35,12 @@ jobs:
           use-dotnet: false
           include-templates: true
 
+      - name: Download licensed humanoid character model
+        run: |
+          mkdir -p assets
+          curl --fail --location --retry 3 "https://tevy.dev/models/road-worker/v1/lod1.glb" -o assets/road_worker.glb
+          test -s assets/road_worker.glb
+
       - name: Import project resources
         run: godot --headless --editor --path . --quit
 
