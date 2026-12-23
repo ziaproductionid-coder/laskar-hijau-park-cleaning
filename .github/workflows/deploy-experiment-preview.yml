@@ -1,15 +1,12 @@
 name: Deploy Experiment Preview
 
 on:
+  # Deploy from main so GitHub Pages environment branch rules allow the run.
+  # The experiment project itself is still checked out separately below.
   push:
     branches:
-      - experiment/garden-reference
+      - main
     paths:
-      - "**.gd"
-      - "**.tscn"
-      - "**.tres"
-      - "project.godot"
-      - "export_presets.cfg"
       - ".github/workflows/deploy-experiment-preview.yml"
   workflow_dispatch:
 
