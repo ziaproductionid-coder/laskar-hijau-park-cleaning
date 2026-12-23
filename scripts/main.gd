@@ -462,7 +462,7 @@ func _add_laskar_uniform_details(root: Node3D) -> void:
 		sleeve_mesh.inner_radius = maxf(w * 0.075, 0.045)
 		sleeve_mesh.outer_radius = sleeve_mesh.inner_radius + 0.009
 		sleeve_band.mesh = sleeve_mesh
-		sleeve_band.rotation.x = PI / 2.0
+		sleeve_band.rotation.y = PI / 2.0
 		sleeve_band.position = Vector3(cx + side * w * 0.315, low_y + h * 0.715, front_z * 0.70)
 		sleeve_band.material_override = reflective
 		root.add_child(sleeve_band)
@@ -505,6 +505,46 @@ func _add_laskar_uniform_details(root: Node3D) -> void:
 	patch_mark.position = patch.position + Vector3(0, h * 0.008, 0.01)
 	patch_mark.material_override = reflective
 	root.add_child(patch_mark)
+
+	# Tulisan identitas kecil di dada kiri dan emblem daun kuning di dada kanan.
+	var pjlp_text := Label3D.new()
+	pjlp_text.name = "TulisanPJLP"
+	pjlp_text.text = "PJLP"
+	pjlp_text.font_size = 18
+	pjlp_text.pixel_size = 0.0028
+	pjlp_text.modulate = Color(0.96, 0.97, 0.90)
+	pjlp_text.rotation.y = PI
+	pjlp_text.position = patch.position + Vector3(0, -h * 0.003, 0.018)
+	root.add_child(pjlp_text)
+
+	var leaf_patch := MeshInstance3D.new()
+	var leaf_patch_mesh := BoxMesh.new()
+	leaf_patch_mesh.size = Vector3(w * 0.082, h * 0.052, 0.014)
+	leaf_patch.mesh = leaf_patch_mesh
+	leaf_patch.position = Vector3(cx + w * 0.12, low_y + h * 0.70, front_z * 0.91)
+	leaf_patch.material_override = _uniform_material(Color(0.96, 0.72, 0.08))
+	root.add_child(leaf_patch)
+	for leaf_index in range(3):
+		var leaf_mark := MeshInstance3D.new()
+		var leaf_mesh := SphereMesh.new()
+		leaf_mesh.radius = 0.5
+		leaf_mesh.height = 1.0
+		leaf_mark.mesh = leaf_mesh
+		leaf_mark.scale = Vector3(w * 0.018, h * 0.012, 0.004)
+		leaf_mark.position = leaf_patch.position + Vector3((float(leaf_index) - 1.0) * w * 0.018, float(leaf_index % 2) * h * 0.009, 0.012)
+		leaf_mark.rotation.z = -0.45 + float(leaf_index) * 0.45
+		leaf_mark.material_override = dark_green
+		root.add_child(leaf_mark)
+
+	# Identitas instansi pada punggung seragam.
+	var back_text := Label3D.new()
+	back_text.name = "TulisanDinasPertamanan"
+	back_text.text = "DINAS PERTAMANAN DAN HUTAN KOTA\\nPROVINSI DKI JAKARTA"
+	back_text.font_size = 22
+	back_text.pixel_size = 0.0024
+	back_text.modulate = Color(0.92, 0.96, 0.90)
+	back_text.position = Vector3(cx, low_y + h * 0.70, -front_z * 0.91)
+	root.add_child(back_text)
 
 func _uniform_material(color: Color, metallic: float = 0.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
