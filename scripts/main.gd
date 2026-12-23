@@ -186,6 +186,64 @@ func _build_player() -> void:
 	head.position.y = 1.85
 	player.add_child(head)
 
+	# Detail seragam dan anggota tubuh agar petugas tidak lagi terlihat seperti kapsul.
+	var limb_mat := StandardMaterial3D.new()
+	limb_mat.albedo_color = Color(0.035, 0.22, 0.09)
+	var boot_mat := StandardMaterial3D.new()
+	boot_mat.albedo_color = Color(0.08, 0.09, 0.07)
+	for side in [-1.0, 1.0]:
+		var leg := MeshInstance3D.new()
+		var leg_mesh := CapsuleMesh.new()
+		leg_mesh.radius = 0.14
+		leg_mesh.height = 0.78
+		leg.mesh = leg_mesh
+		leg.position = Vector3(side * 0.19, 0.28, 0.0)
+		leg.material_override = limb_mat
+		player.add_child(leg)
+		var boot := MeshInstance3D.new()
+		var boot_mesh := BoxMesh.new()
+		boot_mesh.size = Vector3(0.27, 0.16, 0.38)
+		boot.mesh = boot_mesh
+		boot.position = Vector3(side * 0.19, 0.08, -0.07)
+		boot.material_override = boot_mat
+		player.add_child(boot)
+		var arm := MeshInstance3D.new()
+		var arm_mesh := CapsuleMesh.new()
+		arm_mesh.radius = 0.105
+		arm_mesh.height = 0.78
+		arm.mesh = arm_mesh
+		arm.position = Vector3(side * 0.47, 1.0, -0.02)
+		arm.rotation.z = side * -0.18
+		arm.material_override = uniform
+		player.add_child(arm)
+	var cap := MeshInstance3D.new()
+	var cap_mesh := CylinderMesh.new()
+	cap_mesh.top_radius = 0.19
+	cap_mesh.bottom_radius = 0.24
+	cap_mesh.height = 0.12
+	cap.mesh = cap_mesh
+	cap.position.y = 2.12
+	var cap_mat := StandardMaterial3D.new()
+	cap_mat.albedo_color = Color(0.03, 0.28, 0.10)
+	cap.material_override = cap_mat
+	player.add_child(cap)
+	var backpack := MeshInstance3D.new()
+	var pack_mesh := BoxMesh.new()
+	pack_mesh.size = Vector3(0.42, 0.52, 0.22)
+	backpack.mesh = pack_mesh
+	backpack.position = Vector3(0, 0.98, 0.28)
+	backpack.material_override = cap_mat
+	player.add_child(backpack)
+	var stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(0.8, 0.07, 0.44)
+	stripe.mesh = stripe_mesh
+	stripe.position = Vector3(0, 0.92, -0.045)
+	var stripe_mat := StandardMaterial3D.new()
+	stripe_mat.albedo_color = Color(0.95, 0.95, 0.72)
+	stripe.material_override = stripe_mat
+	player.add_child(stripe)
+
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.38
@@ -456,6 +514,22 @@ func _add_task(pos: Vector3, title: String, required_tool: String, color: Color)
 			cap.position = Vector3(0.16, 0.2, 0)
 			cap.material_override = dark_material
 			visual.add_child(cap)
+		"Sampah kertas":
+			var paper := MeshInstance3D.new()
+			var paper_mesh := BoxMesh.new()
+			paper_mesh.size = Vector3(0.42, 0.035, 0.32)
+			paper.mesh = paper_mesh
+			paper.rotation_degrees = Vector3(8, 18, 12)
+			paper.material_override = material
+			visual.add_child(paper)
+			var fold := MeshInstance3D.new()
+			var fold_mesh := BoxMesh.new()
+			fold_mesh.size = Vector3(0.13, 0.045, 0.12)
+			fold.mesh = fold_mesh
+			fold.position = Vector3(0.08, 0.025, -0.03)
+			fold.rotation_degrees.y = 25
+			fold.material_override = dark_material
+			visual.add_child(fold)
 		"Gunting pangkas", "Selang air":
 			var stem := MeshInstance3D.new()
 			var stem_mesh := CylinderMesh.new()
