@@ -836,25 +836,9 @@ func _tool_box(dimensions: Vector3) -> BoxMesh:
 
 func _tool_sphere(dimensions: Vector3) -> SphereMesh:
 	var mesh := SphereMesh.new()
-	mesh.radius = 0.5
-	mesh.height = 1.0
-	var instance_scale := dimensions * 2.0
-	# Skala diterapkan pada mesh agar helper tetap mengembalikan Mesh.
-	mesh.radius = 0.5
-	mesh.height = 1.0
-	return _scaled_tool_mesh(mesh, instance_scale)
-
-func _scaled_tool_mesh(source: Mesh, dimensions: Vector3) -> Mesh:
-	var box := BoxMesh.new()
-	box.size = dimensions
-	# MeshInstance menerima mesh saja; gunakan SphereMesh dengan ukuran radius/height
-	# yang mendekati dimensi target tanpa node tambahan.
-	if source is SphereMesh:
-		var sphere := source as SphereMesh
-		sphere.radius = maxf(dimensions.x, dimensions.z) * 0.5
-		sphere.height = dimensions.y
-		return sphere
-	return box
+	mesh.radius = maxf(dimensions.x, dimensions.z) * 0.5
+	mesh.height = dimensions.y
+	return mesh
 
 func _tool_cylinder(top_radius: float, bottom_radius: float, height: float) -> CylinderMesh:
 	var mesh := CylinderMesh.new()
