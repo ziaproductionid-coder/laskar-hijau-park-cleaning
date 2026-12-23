@@ -42,6 +42,10 @@ var nearby_task: Node3D
 var tasks: Array[Node3D] = []
 var tool_buttons: Array[Button] = []
 var game_clock := 0.0
+var animated_arms: Array[MeshInstance3D] = []
+var animated_legs: Array[MeshInstance3D] = []
+var held_tool: Node3D
+var work_animation_time := 0.0
 
 func _ready() -> void:
 	_build_world()
@@ -61,6 +65,7 @@ func _process(_delta: float) -> void:
 			if visual:
 				visual.position.y = 0.12 + sin(game_clock * 2.4 + task.position.x) * 0.07
 	_update_nearby_task()
+	_update_character_animation()
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player):
@@ -200,6 +205,7 @@ func _build_player() -> void:
 		leg.position = Vector3(side * 0.19, 0.28, 0.0)
 		leg.material_override = limb_mat
 		player.add_child(leg)
+		animated_legs.append(leg)
 		var boot := MeshInstance3D.new()
 		var boot_mesh := BoxMesh.new()
 		boot_mesh.size = Vector3(0.27, 0.16, 0.38)
@@ -216,6 +222,7 @@ func _build_player() -> void:
 		arm.rotation.z = side * -0.18
 		arm.material_override = uniform
 		player.add_child(arm)
+		animated_arms.append(arm)
 	var cap := MeshInstance3D.new()
 	var cap_mesh := CylinderMesh.new()
 	cap_mesh.top_radius = 0.19
@@ -243,6 +250,7 @@ func _build_player() -> void:
 	stripe_mat.albedo_color = Color(0.95, 0.95, 0.72)
 	stripe.material_override = stripe_mat
 	player.add_child(stripe)
+	_ensure_held_tool()
 
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -362,6 +370,7 @@ func _short_tool_name(tool_name: String) -> String:
 
 func _select_tool(tool_name: String) -> void:
 	selected_tool = tool_name
+	_ensure_held_tool()
 	_refresh_tool_buttons()
 	_update_nearby_task()
 
@@ -614,6 +623,7 @@ func _do_task() -> void:
 	if selected_tool != required:
 		return
 	nearby_task.set_meta("done", true)
+	_play_work_animation()
 	var finished_task := nearby_task
 	nearby_task = null
 	var visual := finished_task.get_node_or_null("Visual") as Node3D
@@ -629,6 +639,115 @@ func _do_task() -> void:
 	completed_tasks += 1
 	_update_hud()
 	_update_nearby_task()
+
+
+func _update_character_animation() -> void:
+	if not is_instance_valid(player):
+		return
+	var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.35
+	var phase := game_clock * (12.0 if is_running else 8.0)
+	for i in range(animated_legs.size()):
+		if is_instance_valid(animated_legs[i]):
+			animated_legs[i].rotation.x = sin(phase + (PI if i == 1 else 0.0)) * (0.48 if moving else 0.025)
+	for i in range(animated_arms.size()):
+		if is_instance_valid(animated_arms[i]):
+			var swing := sin(phase + (PI if i == 0 else 0.0)) * 0.34 if moving else 0.0
+			animated_arms[i].rotation.x = swing
+			animated_arms[i].rotation.z = (-0.18 if i == 0 else 0.18) + (0.35 if work_animation_time > 0.0 and i == 1 else 0.0)
+
+func _ensure_held_tool() -> void:
+	if not is_instance_valid(player):
+		return
+	if is_instance_valid(held_tool):
+		held_tool.queue_free()
+	held_tool = Node3D.new()
+	held_tool.name = "AlatAktif"
+	held_tool.position = Vector3(0.58, 0.92, -0.28)
+	player.add_child(held_tool)
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.16, 0.18, 0.17)
+	var grip := StandardMaterial3D.new()
+	grip.albedo_color = Color(0.12, 0.34, 0.16)
+	var accent := StandardMaterial3D.new()
+	accent.albedo_color = Color(0.78, 0.82, 0.12)
+	var shaft := MeshInstance3D.new()
+	var shaft_mesh := CylinderMesh.new()
+	shaft_mesh.top_radius = 0.035
+	shaft_mesh.bottom_radius = 0.045
+	shaft_mesh.height = 0.58
+	shaft.mesh = shaft_mesh
+	shaft.rotation.z = PI / 2.0
+	shaft.material_override = grip
+	held_tool.add_child(shaft)
+	match selected_tool:
+		"Kantong sampah":
+			var bag := MeshInstance3D.new()
+			var bag_mesh := BoxMesh.new()
+			bag_mesh.size = Vector3(0.32, 0.38, 0.18)
+			bag.mesh = bag_mesh
+			bag.position = Vector3(0.28, -0.18, 0)
+			bag.material_override = accent
+			held_tool.add_child(bag)
+		"Gunting pangkas":
+			for side in [-1.0, 1.0]:
+				var blade := MeshInstance3D.new()
+				var blade_mesh := BoxMesh.new()
+				blade_mesh.size = Vector3(0.48, 0.035, 0.045)
+				blade.mesh = blade_mesh
+				blade.position = Vector3(0.42, side * 0.11, 0)
+				blade.rotation.z = side * 0.22
+				blade.material_override = metal
+				held_tool.add_child(blade)
+		"Mesin pangkas dahan", "Mesin potong pohon":
+			var motor := MeshInstance3D.new()
+			var motor_mesh := BoxMesh.new()
+			motor_mesh.size = Vector3(0.38, 0.22, 0.2)
+			motor.mesh = motor_mesh
+			motor.position = Vector3(0.26, 0, 0)
+			motor.material_override = accent
+			held_tool.add_child(motor)
+			var bar := MeshInstance3D.new()
+			var bar_mesh := BoxMesh.new()
+			bar_mesh.size = Vector3(0.62, 0.07, 0.09)
+			bar.mesh = bar_mesh
+			bar.position = Vector3(0.68, 0.02, 0)
+			bar.material_override = metal
+			held_tool.add_child(bar)
+		"Mesin babat rumput":
+			var guard := MeshInstance3D.new()
+			var guard_mesh := BoxMesh.new()
+			guard_mesh.size = Vector3(0.42, 0.08, 0.16)
+			guard.mesh = guard_mesh
+			guard.position = Vector3(0.58, -0.22, 0)
+			guard.material_override = accent
+			held_tool.add_child(guard)
+		"Selang air":
+			var nozzle := MeshInstance3D.new()
+			var nozzle_mesh := CylinderMesh.new()
+			nozzle_mesh.top_radius = 0.025
+			nozzle_mesh.bottom_radius = 0.075
+			nozzle_mesh.height = 0.24
+			nozzle.mesh = nozzle_mesh
+			nozzle.position = Vector3(0.43, 0, 0)
+			nozzle.rotation.z = PI / 2.0
+			nozzle.material_override = metal
+			held_tool.add_child(nozzle)
+
+func _play_work_animation() -> void:
+	work_animation_time = 0.65
+	if animated_arms.size() >= 2:
+		var arm := animated_arms[1]
+		var tween := create_tween()
+		tween.tween_property(arm, "rotation:x", -0.85, 0.16)
+		tween.tween_property(arm, "rotation:x", 0.35, 0.18)
+		tween.tween_property(arm, "rotation:x", 0.18, 0.20)
+	if is_instance_valid(held_tool):
+		var tool_tween := create_tween()
+		tool_tween.tween_property(held_tool, "rotation:z", -0.5, 0.16)
+		tool_tween.tween_property(held_tool, "rotation:z", 0.22, 0.18)
+		tool_tween.tween_property(held_tool, "rotation:z", 0.0, 0.20)
+	var timer := get_tree().create_timer(0.65)
+	timer.timeout.connect(func(): work_animation_time = 0.0)
 
 func _update_hud() -> void:
 	status_label.text = "Petugas taman | Poin: " + str(score)
