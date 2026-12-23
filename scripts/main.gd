@@ -42,8 +42,8 @@ var nearby_task: Node3D
 var tasks: Array[Node3D] = []
 var tool_buttons: Array[Button] = []
 var game_clock := 0.0
-var animated_arms: Array[MeshInstance3D] = []
-var animated_legs: Array[MeshInstance3D] = []
+var animated_arms: Array[Node3D] = []
+var animated_legs: Array[Node3D] = []
 var held_tool: Node3D
 var work_animation_time := 0.0
 
@@ -156,108 +156,232 @@ func _build_world() -> void:
 func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "PetugasLaskarHijau"
-	player.position = Vector3(0, 1.0, 15)
+	player.position = Vector3(0, 0.0, 15)
 	add_child(player)
 
-	var body := MeshInstance3D.new()
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.38
-	body_mesh.height = 1.7
-	body.mesh = body_mesh
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color(0.68, 0.43, 0.29)
+	var skin_light := StandardMaterial3D.new()
+	skin_light.albedo_color = Color(0.82, 0.61, 0.45)
 	var uniform := StandardMaterial3D.new()
-	uniform.albedo_color = Color(0.04, 0.38, 0.14)
-	body.material_override = uniform
-	body.position.y = 0.85
-	player.add_child(body)
+	uniform.albedo_color = Color(0.025, 0.28, 0.10)
+	var pants_mat := StandardMaterial3D.new()
+	pants_mat.albedo_color = Color(0.045, 0.16, 0.085)
+	var vest_mat := StandardMaterial3D.new()
+	vest_mat.albedo_color = Color(0.88, 0.91, 0.12)
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = Color(0.045, 0.055, 0.05)
+	var white_mat := StandardMaterial3D.new()
+	white_mat.albedo_color = Color(0.94, 0.94, 0.86)
+	var eye_mat := StandardMaterial3D.new()
+	eye_mat.albedo_color = Color(0.045, 0.028, 0.018)
 
+	# Torso, pinggang, dan leher membentuk siluet tubuh manusia yang jelas.
+	var torso := MeshInstance3D.new()
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = 0.34
+	torso_mesh.height = 0.95
+	torso.mesh = torso_mesh
+	torso.position = Vector3(0, 1.22, 0)
+	torso.material_override = uniform
+	player.add_child(torso)
+
+	var waist := MeshInstance3D.new()
+	var waist_mesh := BoxMesh.new()
+	waist_mesh.size = Vector3(0.52, 0.28, 0.34)
+	waist.mesh = waist_mesh
+	waist.position = Vector3(0, 0.78, 0)
+	waist.material_override = pants_mat
+	player.add_child(waist)
+
+	var neck := MeshInstance3D.new()
+	var neck_mesh := CylinderMesh.new()
+	neck_mesh.top_radius = 0.105
+	neck_mesh.bottom_radius = 0.12
+	neck_mesh.height = 0.2
+	neck.mesh = neck_mesh
+	neck.position = Vector3(0, 1.76, 0)
+	neck.material_override = skin
+	player.add_child(neck)
+
+	# Rompi keselamatan berlapis di atas baju, dengan bukaan depan.
 	var vest := MeshInstance3D.new()
 	var vest_mesh := BoxMesh.new()
-	vest_mesh.size = Vector3(0.78, 0.52, 0.42)
+	vest_mesh.size = Vector3(0.72, 0.66, 0.39)
 	vest.mesh = vest_mesh
-	var vest_material := StandardMaterial3D.new()
-	vest_material.albedo_color = Color(0.82, 0.88, 0.12)
-	vest.material_override = vest_material
-	vest.position = Vector3(0, 1.0, -0.03)
+	vest.position = Vector3(0, 1.25, -0.015)
+	vest.material_override = vest_mat
 	player.add_child(vest)
+	var vest_opening := MeshInstance3D.new()
+	var opening_mesh := BoxMesh.new()
+	opening_mesh.size = Vector3(0.09, 0.61, 0.025)
+	vest_opening.mesh = opening_mesh
+	vest_opening.position = Vector3(0, 1.25, -0.22)
+	vest_opening.material_override = uniform
+	player.add_child(vest_opening)
+	for side in [-1.0, 1.0]:
+		var reflective := MeshInstance3D.new()
+		var reflective_mesh := BoxMesh.new()
+		reflective_mesh.size = Vector3(0.12, 0.58, 0.025)
+		reflective.mesh = reflective_mesh
+		reflective.position = Vector3(side * 0.24, 1.25, -0.225)
+		reflective.material_override = white_mat
+		player.add_child(reflective)
 
+	# Kepala, telinga, wajah, hidung, mata, dan rambut/penutup kepala.
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.25
-	head_mesh.height = 0.5
+	head_mesh.radius = 0.245
+	head_mesh.height = 0.49
 	head.mesh = head_mesh
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.78, 0.57, 0.40)
-	head.material_override = skin
-	head.position.y = 1.85
+	head.position = Vector3(0, 2.02, -0.015)
+	head.material_override = skin_light
 	player.add_child(head)
-
-	# Detail seragam dan anggota tubuh agar petugas tidak lagi terlihat seperti kapsul.
-	var limb_mat := StandardMaterial3D.new()
-	limb_mat.albedo_color = Color(0.035, 0.22, 0.09)
-	var boot_mat := StandardMaterial3D.new()
-	boot_mat.albedo_color = Color(0.08, 0.09, 0.07)
 	for side in [-1.0, 1.0]:
-		var leg := MeshInstance3D.new()
-		var leg_mesh := CapsuleMesh.new()
-		leg_mesh.radius = 0.14
-		leg_mesh.height = 0.78
-		leg.mesh = leg_mesh
-		leg.position = Vector3(side * 0.19, 0.28, 0.0)
-		leg.material_override = limb_mat
-		player.add_child(leg)
-		animated_legs.append(leg)
-		var boot := MeshInstance3D.new()
-		var boot_mesh := BoxMesh.new()
-		boot_mesh.size = Vector3(0.27, 0.16, 0.38)
-		boot.mesh = boot_mesh
-		boot.position = Vector3(side * 0.19, 0.08, -0.07)
-		boot.material_override = boot_mat
-		player.add_child(boot)
-		var arm := MeshInstance3D.new()
-		var arm_mesh := CapsuleMesh.new()
-		arm_mesh.radius = 0.105
-		arm_mesh.height = 0.78
-		arm.mesh = arm_mesh
-		arm.position = Vector3(side * 0.47, 1.0, -0.02)
-		arm.rotation.z = side * -0.18
-		arm.material_override = uniform
-		player.add_child(arm)
-		animated_arms.append(arm)
+		var ear := MeshInstance3D.new()
+		var ear_mesh := SphereMesh.new()
+		ear_mesh.radius = 0.065
+		ear_mesh.height = 0.12
+		ear.mesh = ear_mesh
+		ear.position = Vector3(side * 0.235, 2.02, -0.005)
+		ear.material_override = skin
+		player.add_child(ear)
+		var eye := MeshInstance3D.new()
+		var eye_mesh := SphereMesh.new()
+		eye_mesh.radius = 0.035
+		eye_mesh.height = 0.045
+		eye.mesh = eye_mesh
+		eye.position = Vector3(side * 0.09, 2.055, -0.229)
+		eye.material_override = eye_mat
+		player.add_child(eye)
+	var nose := MeshInstance3D.new()
+	var nose_mesh := SphereMesh.new()
+	nose_mesh.radius = 0.045
+	nose_mesh.height = 0.09
+	nose.mesh = nose_mesh
+	nose.position = Vector3(0, 2.005, -0.245)
+	nose.scale = Vector3(0.8, 0.85, 0.8)
+	nose.material_override = skin
+	player.add_child(nose)
+	var hair := MeshInstance3D.new()
+	var hair_mesh := SphereMesh.new()
+	hair_mesh.radius = 0.25
+	hair_mesh.height = 0.25
+	hair.mesh = hair_mesh
+	hair.position = Vector3(0, 2.17, 0.005)
+	hair.material_override = dark_mat
+	player.add_child(hair)
 	var cap := MeshInstance3D.new()
 	var cap_mesh := CylinderMesh.new()
-	cap_mesh.top_radius = 0.19
-	cap_mesh.bottom_radius = 0.24
-	cap_mesh.height = 0.12
+	cap_mesh.top_radius = 0.17
+	cap_mesh.bottom_radius = 0.25
+	cap_mesh.height = 0.13
 	cap.mesh = cap_mesh
-	cap.position.y = 2.12
+	cap.position = Vector3(0, 2.22, 0)
 	var cap_mat := StandardMaterial3D.new()
-	cap_mat.albedo_color = Color(0.03, 0.28, 0.10)
+	cap_mat.albedo_color = Color(0.02, 0.25, 0.08)
 	cap.material_override = cap_mat
 	player.add_child(cap)
+	var cap_brim := MeshInstance3D.new()
+	var brim_mesh := BoxMesh.new()
+	brim_mesh.size = Vector3(0.38, 0.035, 0.22)
+	cap_brim.mesh = brim_mesh
+	cap_brim.position = Vector3(0, 2.18, -0.17)
+	cap_brim.material_override = cap_mat
+	player.add_child(cap_brim)
+
+	# Lengan dan kaki memakai pivot di sendi bahu/pinggul, bukan memutar kapsul lepas.
+	for side in [-1.0, 1.0]:
+		var arm_pivot := Node3D.new()
+		arm_pivot.position = Vector3(side * 0.39, 1.57, 0)
+		player.add_child(arm_pivot)
+		var upper_arm := MeshInstance3D.new()
+		var upper_arm_mesh := CapsuleMesh.new()
+		upper_arm_mesh.radius = 0.115
+		upper_arm_mesh.height = 0.52
+		upper_arm.mesh = upper_arm_mesh
+		upper_arm.position.y = -0.25
+		upper_arm.material_override = uniform
+		arm_pivot.add_child(upper_arm)
+		var cuff := MeshInstance3D.new()
+		var cuff_mesh := CylinderMesh.new()
+		cuff_mesh.top_radius = 0.105
+		cuff_mesh.bottom_radius = 0.105
+		cuff_mesh.height = 0.12
+		cuff.mesh = cuff_mesh
+		cuff.position.y = -0.48
+		cuff.material_override = vest_mat
+		arm_pivot.add_child(cuff)
+		var forearm := MeshInstance3D.new()
+		var forearm_mesh := CapsuleMesh.new()
+		forearm_mesh.radius = 0.09
+		forearm_mesh.height = 0.42
+		forearm.mesh = forearm_mesh
+		forearm.position.y = -0.7
+		forearm.material_override = skin_light
+		arm_pivot.add_child(forearm)
+		var hand := MeshInstance3D.new()
+		var hand_mesh := SphereMesh.new()
+		hand_mesh.radius = 0.105
+		hand_mesh.height = 0.16
+		hand.mesh = hand_mesh
+		hand.position = Vector3(0, -0.93, -0.015)
+		hand.material_override = skin
+		arm_pivot.add_child(hand)
+		animated_arms.append(arm_pivot)
+
+		var leg_pivot := Node3D.new()
+		leg_pivot.position = Vector3(side * 0.17, 0.78, 0)
+		player.add_child(leg_pivot)
+		var thigh := MeshInstance3D.new()
+		var thigh_mesh := CapsuleMesh.new()
+		thigh_mesh.radius = 0.145
+		thigh_mesh.height = 0.55
+		thigh.mesh = thigh_mesh
+		thigh.position.y = -0.25
+		thigh.material_override = pants_mat
+		leg_pivot.add_child(thigh)
+		var knee := MeshInstance3D.new()
+		var knee_mesh := SphereMesh.new()
+		knee_mesh.radius = 0.13
+		knee_mesh.height = 0.16
+		knee.mesh = knee_mesh
+		knee.position.y = -0.49
+		knee.material_override = pants_mat
+		leg_pivot.add_child(knee)
+		var shin := MeshInstance3D.new()
+		var shin_mesh := CapsuleMesh.new()
+		shin_mesh.radius = 0.105
+		shin_mesh.height = 0.45
+		shin.mesh = shin_mesh
+		shin.position.y = -0.67
+		shin.material_override = pants_mat
+		leg_pivot.add_child(shin)
+		var boot := MeshInstance3D.new()
+		var boot_mesh := BoxMesh.new()
+		boot_mesh.size = Vector3(0.27, 0.16, 0.4)
+		boot.mesh = boot_mesh
+		boot.position = Vector3(0, -0.94, -0.075)
+		boot.material_override = dark_mat
+		leg_pivot.add_child(boot)
+		animated_legs.append(leg_pivot)
+
+	# Kantong/perlengkapan di punggung.
 	var backpack := MeshInstance3D.new()
 	var pack_mesh := BoxMesh.new()
-	pack_mesh.size = Vector3(0.42, 0.52, 0.22)
+	pack_mesh.size = Vector3(0.42, 0.5, 0.2)
 	backpack.mesh = pack_mesh
-	backpack.position = Vector3(0, 0.98, 0.28)
+	backpack.position = Vector3(0, 1.22, 0.27)
 	backpack.material_override = cap_mat
 	player.add_child(backpack)
-	var stripe := MeshInstance3D.new()
-	var stripe_mesh := BoxMesh.new()
-	stripe_mesh.size = Vector3(0.8, 0.07, 0.44)
-	stripe.mesh = stripe_mesh
-	stripe.position = Vector3(0, 0.92, -0.045)
-	var stripe_mat := StandardMaterial3D.new()
-	stripe_mat.albedo_color = Color(0.95, 0.95, 0.72)
-	stripe.material_override = stripe_mat
-	player.add_child(stripe)
 	_ensure_held_tool()
 
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.38
-	shape.height = 1.7
+	shape.radius = 0.34
+	shape.height = 1.85
 	collision.shape = shape
-	collision.position.y = 0.85
+	collision.position.y = 0.93
 	player.add_child(collision)
 
 	camera_rig = Node3D.new()
