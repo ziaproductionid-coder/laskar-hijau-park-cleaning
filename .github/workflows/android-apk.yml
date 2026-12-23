@@ -64,11 +64,11 @@ jobs:
           godot --version
           java -version
 
-      - name: Download licensed humanoid character model
+      - name: Download Arjun character model (Microsoft Rocketbox, MIT)
         run: |
           mkdir -p assets
-          curl --fail --location --retry 3 "https://tevy.dev/models/road-worker/v1/lod1.glb" -o assets/road_worker.glb
-          test -s assets/road_worker.glb
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/memoriesrohit/avatar-studio/main/models/arjun_smart.glb" -o assets/arjun_laskar.glb
+          test -s assets/arjun_laskar.glb
 
       - name: Import project resources
         run: godot --headless --editor --path . --quit
