@@ -178,17 +178,18 @@ func _build_player() -> void:
 
 	# Torso, pinggang, dan leher membentuk siluet tubuh manusia yang jelas.
 	var torso := MeshInstance3D.new()
-	var torso_mesh := CapsuleMesh.new()
-	torso_mesh.radius = 0.34
-	torso_mesh.height = 0.95
+	var torso_mesh := SphereMesh.new()
+	torso_mesh.radius = 0.5
+	torso_mesh.height = 1.0
 	torso.mesh = torso_mesh
-	torso.position = Vector3(0, 1.22, 0)
+	torso.scale = Vector3(0.78, 1.05, 0.62)
+	torso.position = Vector3(0, 1.25, 0)
 	torso.material_override = uniform
 	player.add_child(torso)
 
 	var waist := MeshInstance3D.new()
 	var waist_mesh := BoxMesh.new()
-	waist_mesh.size = Vector3(0.52, 0.28, 0.34)
+	waist_mesh.size = Vector3(0.48, 0.24, 0.34)
 	waist.mesh = waist_mesh
 	waist.position = Vector3(0, 0.78, 0)
 	waist.material_override = pants_mat
@@ -207,9 +208,10 @@ func _build_player() -> void:
 	# Rompi keselamatan berlapis di atas baju, dengan bukaan depan.
 	var vest := MeshInstance3D.new()
 	var vest_mesh := BoxMesh.new()
-	vest_mesh.size = Vector3(0.72, 0.66, 0.39)
+	vest_mesh.size = Vector3(0.69, 0.62, 0.37)
 	vest.mesh = vest_mesh
-	vest.position = Vector3(0, 1.25, -0.015)
+	vest.scale = Vector3(1.0, 1.0, 1.0)
+	vest.position = Vector3(0, 1.29, -0.015)
 	vest.material_override = vest_mat
 	player.add_child(vest)
 	var vest_opening := MeshInstance3D.new()
@@ -222,11 +224,41 @@ func _build_player() -> void:
 	for side in [-1.0, 1.0]:
 		var reflective := MeshInstance3D.new()
 		var reflective_mesh := BoxMesh.new()
-		reflective_mesh.size = Vector3(0.12, 0.58, 0.025)
+		reflective_mesh.size = Vector3(0.10, 0.58, 0.025)
 		reflective.mesh = reflective_mesh
-		reflective.position = Vector3(side * 0.24, 1.25, -0.225)
+		reflective.position = Vector3(side * 0.24, 1.29, -0.225)
 		reflective.material_override = white_mat
 		player.add_child(reflective)
+	# Kantong dada dan saku depan rompi membuat seragam lebih terbaca.
+	for side in [-1.0, 1.0]:
+		var chest_pocket := MeshInstance3D.new()
+		var pocket_mesh := BoxMesh.new()
+		pocket_mesh.size = Vector3(0.16, 0.15, 0.035)
+		chest_pocket.mesh = pocket_mesh
+		chest_pocket.position = Vector3(side * 0.13, 1.43, -0.225)
+		chest_pocket.material_override = uniform
+		player.add_child(chest_pocket)
+		var cargo_pocket := MeshInstance3D.new()
+		var cargo_mesh := BoxMesh.new()
+		cargo_mesh.size = Vector3(0.22, 0.24, 0.07)
+		cargo_pocket.mesh = cargo_mesh
+		cargo_pocket.position = Vector3(side * 0.25, 0.52, -0.19)
+		cargo_pocket.material_override = pants_mat
+		player.add_child(cargo_pocket)
+	var belt := MeshInstance3D.new()
+	var belt_mesh := BoxMesh.new()
+	belt_mesh.size = Vector3(0.52, 0.07, 0.37)
+	belt.mesh = belt_mesh
+	belt.position = Vector3(0, 0.72, 0)
+	belt.material_override = dark_mat
+	player.add_child(belt)
+	var belt_buckle := MeshInstance3D.new()
+	var buckle_mesh := BoxMesh.new()
+	buckle_mesh.size = Vector3(0.10, 0.09, 0.035)
+	belt_buckle.mesh = buckle_mesh
+	belt_buckle.position = Vector3(0, 0.72, -0.205)
+	belt_buckle.material_override = vest_mat
+	player.add_child(belt_buckle)
 
 	# Kepala, telinga, wajah, hidung, mata, dan rambut/penutup kepala.
 	var head := MeshInstance3D.new()
@@ -263,6 +295,21 @@ func _build_player() -> void:
 	nose.scale = Vector3(0.8, 0.85, 0.8)
 	nose.material_override = skin
 	player.add_child(nose)
+	var mouth := MeshInstance3D.new()
+	var mouth_mesh := BoxMesh.new()
+	mouth_mesh.size = Vector3(0.105, 0.018, 0.018)
+	mouth.mesh = mouth_mesh
+	mouth.position = Vector3(0, 1.94, -0.236)
+	mouth.material_override = dark_mat
+	player.add_child(mouth)
+	for side in [-1.0, 1.0]:
+		var brow := MeshInstance3D.new()
+		var brow_mesh := BoxMesh.new()
+		brow_mesh.size = Vector3(0.075, 0.018, 0.025)
+		brow.mesh = brow_mesh
+		brow.position = Vector3(side * 0.09, 2.105, -0.232)
+		brow.material_override = dark_mat
+		player.add_child(brow)
 	var hair := MeshInstance3D.new()
 	var hair_mesh := SphereMesh.new()
 	hair_mesh.radius = 0.25
@@ -296,9 +343,10 @@ func _build_player() -> void:
 		arm_pivot.position = Vector3(side * 0.39, 1.57, 0)
 		player.add_child(arm_pivot)
 		var upper_arm := MeshInstance3D.new()
-		var upper_arm_mesh := CapsuleMesh.new()
-		upper_arm_mesh.radius = 0.115
-		upper_arm_mesh.height = 0.52
+		var upper_arm_mesh := CylinderMesh.new()
+		upper_arm_mesh.top_radius = 0.105
+		upper_arm_mesh.bottom_radius = 0.14
+		upper_arm_mesh.height = 0.48
 		upper_arm.mesh = upper_arm_mesh
 		upper_arm.position.y = -0.25
 		upper_arm.material_override = uniform
@@ -313,9 +361,10 @@ func _build_player() -> void:
 		cuff.material_override = vest_mat
 		arm_pivot.add_child(cuff)
 		var forearm := MeshInstance3D.new()
-		var forearm_mesh := CapsuleMesh.new()
-		forearm_mesh.radius = 0.09
-		forearm_mesh.height = 0.42
+		var forearm_mesh := CylinderMesh.new()
+		forearm_mesh.top_radius = 0.075
+		forearm_mesh.bottom_radius = 0.105
+		forearm_mesh.height = 0.39
 		forearm.mesh = forearm_mesh
 		forearm.position.y = -0.7
 		forearm.material_override = skin_light
@@ -334,9 +383,10 @@ func _build_player() -> void:
 		leg_pivot.position = Vector3(side * 0.17, 0.78, 0)
 		player.add_child(leg_pivot)
 		var thigh := MeshInstance3D.new()
-		var thigh_mesh := CapsuleMesh.new()
-		thigh_mesh.radius = 0.145
-		thigh_mesh.height = 0.55
+		var thigh_mesh := CylinderMesh.new()
+		thigh_mesh.top_radius = 0.13
+		thigh_mesh.bottom_radius = 0.17
+		thigh_mesh.height = 0.52
 		thigh.mesh = thigh_mesh
 		thigh.position.y = -0.25
 		thigh.material_override = pants_mat
@@ -350,18 +400,20 @@ func _build_player() -> void:
 		knee.material_override = pants_mat
 		leg_pivot.add_child(knee)
 		var shin := MeshInstance3D.new()
-		var shin_mesh := CapsuleMesh.new()
-		shin_mesh.radius = 0.105
-		shin_mesh.height = 0.45
+		var shin_mesh := CylinderMesh.new()
+		shin_mesh.top_radius = 0.11
+		shin_mesh.bottom_radius = 0.085
+		shin_mesh.height = 0.43
 		shin.mesh = shin_mesh
 		shin.position.y = -0.67
 		shin.material_override = pants_mat
 		leg_pivot.add_child(shin)
 		var boot := MeshInstance3D.new()
 		var boot_mesh := BoxMesh.new()
-		boot_mesh.size = Vector3(0.27, 0.16, 0.4)
+		boot_mesh.size = Vector3(0.29, 0.19, 0.43)
 		boot.mesh = boot_mesh
-		boot.position = Vector3(0, -0.94, -0.075)
+		boot.position = Vector3(0, -0.94, -0.085)
+		boot.rotation_degrees.x = -4
 		boot.material_override = dark_mat
 		leg_pivot.add_child(boot)
 		animated_legs.append(leg_pivot)
@@ -369,11 +421,18 @@ func _build_player() -> void:
 	# Kantong/perlengkapan di punggung.
 	var backpack := MeshInstance3D.new()
 	var pack_mesh := BoxMesh.new()
-	pack_mesh.size = Vector3(0.42, 0.5, 0.2)
+	pack_mesh.size = Vector3(0.38, 0.48, 0.18)
 	backpack.mesh = pack_mesh
-	backpack.position = Vector3(0, 1.22, 0.27)
+	backpack.position = Vector3(0, 1.24, 0.25)
 	backpack.material_override = cap_mat
 	player.add_child(backpack)
+	var pack_pocket := MeshInstance3D.new()
+	var pack_pocket_mesh := BoxMesh.new()
+	pack_pocket_mesh.size = Vector3(0.25, 0.17, 0.04)
+	pack_pocket.mesh = pack_pocket_mesh
+	pack_pocket.position = Vector3(0, 1.13, 0.37)
+	pack_pocket.material_override = uniform
+	player.add_child(pack_pocket)
 	_ensure_held_tool()
 
 	var collision := CollisionShape3D.new()
