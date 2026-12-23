@@ -1,4 +1,5 @@
 name: Deploy Experiment Preview
+# Preview deployment for the experiment branch; main site is preserved at the root.
 
 on:
   push:
