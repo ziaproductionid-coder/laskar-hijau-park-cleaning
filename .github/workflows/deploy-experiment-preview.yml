@@ -62,6 +62,15 @@ jobs:
       - name: Import experiment project
         run: godot --headless --editor --path experiment --quit
 
+      - name: Run experiment scene smoke test
+        run: |
+          set -o pipefail
+          godot --headless --path experiment --quit-after 5 2>&1 | tee /tmp/experiment-smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/experiment-smoke.log; then
+            echo "Experiment scene reported runtime errors."
+            exit 1
+          fi
+
       - name: Export experiment preview
         run: |
           mkdir -p build/site/preview
