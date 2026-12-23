@@ -193,7 +193,8 @@ func _build_player() -> void:
 	camera_rig.rotation.x = camera_pitch
 	add_child(camera_rig)
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 0.2, 6.2)
+	camera.position = Vector3(0, 0.2, 7.2)
+	camera.fov = 85.0
 	camera.look_at_from_position(camera.position, Vector3(0, 0.2, 0))
 	camera.current = true
 	camera_rig.add_child(camera)
@@ -226,23 +227,27 @@ func _build_hud() -> void:
 
 	var tool_panel := PanelContainer.new()
 	tool_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	tool_panel.position = Vector2(12, -184)
-	tool_panel.custom_minimum_size = Vector2(0, 62)
+	tool_panel.position = Vector2(0, -190)
+	tool_panel.offset_left = 150
+	tool_panel.offset_right = -8
+	tool_panel.custom_minimum_size = Vector2(0, 166)
 	hud.add_child(tool_panel)
-	var tool_row := HBoxContainer.new()
-	tool_row.add_theme_constant_override("separation", 5)
+	var tool_row := GridContainer.new()
+	tool_row.columns = 3
+	tool_row.add_theme_constant_override("h_separation", 4)
+	tool_row.add_theme_constant_override("v_separation", 4)
 	tool_panel.add_child(tool_row)
 	for tool_name in TOOLS:
 		var button := Button.new()
 		button.text = _short_tool_name(tool_name)
-		button.custom_minimum_size = Vector2(90, 54)
+		button.custom_minimum_size = Vector2(0, 48)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_select_tool.bind(tool_name))
 		tool_row.add_child(button)
 		tool_buttons.append(button)
 
 	var viewport_size := get_viewport().get_visible_rect().size
-	joystick_center = Vector2(108, viewport_size.y - 108)
+	joystick_center = Vector2(88, viewport_size.y - 112)
 	joystick_base = Panel.new()
 	joystick_base.name = "JoystickBase"
 	joystick_base.position = joystick_center - Vector2(70, 70)
@@ -262,7 +267,7 @@ func _build_hud() -> void:
 	run_button.text = "LARI"
 	run_button.custom_minimum_size = Vector2(92, 58)
 	run_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	run_button.position = Vector2(-258, -92)
+	run_button.position = Vector2(-108, -300)
 	run_button.toggle_mode = true
 	run_button.toggled.connect(func(active: bool):
 		is_running = active
@@ -274,7 +279,7 @@ func _build_hud() -> void:
 	interact_button.text = "KERJAKAN"
 	interact_button.custom_minimum_size = Vector2(142, 64)
 	interact_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	interact_button.position = Vector2(-158, -94)
+	interact_button.position = Vector2(-158, -225)
 	interact_button.pressed.connect(_do_task)
 	hud.add_child(interact_button)
 	_refresh_tool_buttons()
