@@ -14,7 +14,7 @@ on:
 
 jobs:
   build-android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -28,15 +28,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install Android SDK packages
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set up Godot and export templates
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.3.3
+          version: 4.4.1
           use-dotnet: false
           include-templates: true
 
@@ -44,7 +47,7 @@ jobs:
         run: |
           godot --version
           java -version
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list_installed
+          sdkmanager --list_installed
 
       - name: Import project resources
         run: godot --headless --editor --path . --quit
