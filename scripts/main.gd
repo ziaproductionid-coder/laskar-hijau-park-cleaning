@@ -243,7 +243,7 @@ func _apply_laskar_uniform_tint(root: Node) -> void:
 			match label:
 				"Top_shirt":
 					# Hijau tua Laskar Hijau; tekstur kain dan lipatan asli tetap dipakai.
-					material.albedo_color = Color(0.055, 0.34, 0.13, material.albedo_color.a)
+					material.albedo_color = Color("#075B32")
 				"Trousers":
 					material.albedo_color = Color(0.035, 0.04, 0.045, material.albedo_color.a)
 				"Shoes":
@@ -293,7 +293,7 @@ func _add_laskar_uniform_details(root: Node3D) -> void:
 		sleeve_mesh.inner_radius = maxf(w * 0.073, 0.043)
 		sleeve_mesh.outer_radius = sleeve_mesh.inner_radius + 0.012
 		sleeve_band.mesh = sleeve_mesh
-		sleeve_band.rotation.x = PI / 2.0
+		sleeve_band.rotation.y = PI / 2.0
 		sleeve_band.position = Vector3(cx + side * w * 0.315, low_y + h * 0.715, 0.0)
 		sleeve_band.material_override = white
 		root.add_child(sleeve_band)
