@@ -252,7 +252,8 @@ func _apply_laskar_uniform_tint(root: Node) -> void:
 	_add_laskar_uniform_details(root)
 
 func _add_laskar_uniform_details(root: Node3D) -> void:
-	# Detail tambahan ditempel relatif ke ukuran model Arjun, tanpa mengganti mesh tubuh.
+	# Seragam final Laskar Hijau: baju hijau polos dengan satu list putih
+	# melingkar pada masing-masing lengan; celana hitam dengan list putih di lutut.
 	var meshes := root.find_children("*", "MeshInstance3D", true, false)
 	var bounds := AABB()
 	var has_bounds := false
@@ -277,95 +278,39 @@ func _add_laskar_uniform_details(root: Node3D) -> void:
 						bounds = bounds.expand(local_corner)
 	if not has_bounds:
 		return
+
 	var w: float = bounds.size.x
 	var h: float = bounds.size.y
-	var d: float = bounds.size.z
 	var cx: float = bounds.position.x + w * 0.5
-	var front_z: float = bounds.position.z + d * 0.5
 	var low_y: float = bounds.position.y
-	var dark_green := _uniform_material(Color(0.035, 0.22, 0.085))
-	var light_green := _uniform_material(Color(0.20, 0.62, 0.27))
-	var reflective := _uniform_material(Color(0.78, 0.83, 0.82), 0.28)
-	var black := _uniform_material(Color(0.018, 0.022, 0.02))
+	var white := _uniform_material(Color(0.88, 0.91, 0.90), 0.18)
 
-	# Kerah hitam polo: cincin kecil di pangkal leher.
-	var collar := MeshInstance3D.new()
-	var collar_mesh := TorusMesh.new()
-	collar_mesh.inner_radius = maxf(w * 0.105, 0.075)
-	collar_mesh.outer_radius = collar_mesh.inner_radius + 0.018
-	collar.mesh = collar_mesh
-	collar.rotation.x = PI / 2.0
-	collar.position = Vector3(cx, low_y + h * 0.805, front_z * 0.15)
-	collar.material_override = black
-	root.add_child(collar)
-
-	# Aksen hijau muda di bahu dan sisi badan.
+	# List putih melingkar pada lengan kiri dan kanan.
 	for side in [-1.0, 1.0]:
-		var shoulder := MeshInstance3D.new()
-		var shoulder_mesh := BoxMesh.new()
-		shoulder_mesh.size = Vector3(w * 0.19, maxf(h * 0.012, 0.018), maxf(d * 0.13, 0.025))
-		shoulder.mesh = shoulder_mesh
-		shoulder.position = Vector3(cx + side * w * 0.205, low_y + h * 0.785, front_z * 0.68)
-		shoulder.material_override = light_green
-		root.add_child(shoulder)
-
-		var side_accent := MeshInstance3D.new()
-		var side_mesh := BoxMesh.new()
-		side_mesh.size = Vector3(maxf(w * 0.018, 0.012), h * 0.16, maxf(d * 0.018, 0.012))
-		side_accent.mesh = side_mesh
-		side_accent.position = Vector3(cx + side * w * 0.19, low_y + h * 0.60, front_z * 0.72)
-		side_accent.material_override = light_green
-		root.add_child(side_accent)
-
-		# List reflektif melingkar di area lengan atas, mengikuti siluet lengan.
 		var sleeve_band := MeshInstance3D.new()
+		sleeve_band.name = "ListPutihLengan"
 		var sleeve_mesh := TorusMesh.new()
-		sleeve_mesh.inner_radius = maxf(w * 0.075, 0.045)
-		sleeve_mesh.outer_radius = sleeve_mesh.inner_radius + 0.009
+		sleeve_mesh.inner_radius = maxf(w * 0.073, 0.043)
+		sleeve_mesh.outer_radius = sleeve_mesh.inner_radius + 0.012
 		sleeve_band.mesh = sleeve_mesh
 		sleeve_band.rotation.x = PI / 2.0
-		sleeve_band.position = Vector3(cx + side * w * 0.315, low_y + h * 0.715, front_z * 0.70)
-		sleeve_band.material_override = reflective
+		sleeve_band.position = Vector3(cx + side * w * 0.315, low_y + h * 0.715, 0.0)
+		sleeve_band.material_override = white
 		root.add_child(sleeve_band)
 
-		# Garis hijau muda memanjang pada sisi luar lengan.
-		var sleeve_accent := MeshInstance3D.new()
-		var sleeve_accent_mesh := BoxMesh.new()
-		sleeve_accent_mesh.size = Vector3(maxf(w * 0.014, 0.009), h * 0.105, maxf(d * 0.012, 0.008))
-		sleeve_accent.mesh = sleeve_accent_mesh
-		sleeve_accent.position = Vector3(cx + side * w * 0.355, low_y + h * 0.765, front_z * 0.70)
-		sleeve_accent.material_override = light_green
-		root.add_child(sleeve_accent)
-
-	# Pita reflektif pada kedua kaki celana bagian bawah.
+	# Satu list reflektif putih melingkar pada area lutut masing-masing kaki.
 	var leg_offset: float = maxf(w * 0.085, 0.075)
 	for side in [-1.0, 1.0]:
-		for band_index in range(2):
-			var band := MeshInstance3D.new()
-			var band_mesh := TorusMesh.new()
-			band_mesh.inner_radius = maxf(w * 0.065, 0.055)
-			band_mesh.outer_radius = band_mesh.inner_radius + 0.012
-			band.mesh = band_mesh
-			band.rotation.x = PI / 2.0
-			band.position = Vector3(cx + side * leg_offset, low_y + h * (0.105 + band_index * 0.035), 0.0)
-			band.material_override = reflective
-			root.add_child(band)
-
-	# Patch identitas kecil di dada kiri, tanpa mengubah wajah atau bentuk karakter.
-	var patch := MeshInstance3D.new()
-	var patch_mesh := BoxMesh.new()
-	patch_mesh.size = Vector3(w * 0.075, h * 0.045, 0.012)
-	patch.mesh = patch_mesh
-	patch.position = Vector3(cx - w * 0.115, low_y + h * 0.70, front_z * 0.91)
-	patch.material_override = dark_green
-	root.add_child(patch)
-	var patch_mark := MeshInstance3D.new()
-	var mark_mesh := BoxMesh.new()
-	mark_mesh.size = Vector3(w * 0.042, h * 0.009, 0.006)
-	patch_mark.mesh = mark_mesh
-	patch_mark.position = patch.position + Vector3(0, h * 0.008, 0.01)
-	patch_mark.material_override = reflective
-	root.add_child(patch_mark)
+		var knee_band := MeshInstance3D.new()
+		knee_band.name = "ListPutihLutut"
+		var knee_mesh := TorusMesh.new()
+		knee_mesh.inner_radius = maxf(w * 0.065, 0.052)
+		knee_mesh.outer_radius = knee_mesh.inner_radius + 0.014
+		knee_band.mesh = knee_mesh
+		knee_band.rotation.x = PI / 2.0
+		knee_band.position = Vector3(cx + side * leg_offset, low_y + h * 0.34, 0.0)
+		knee_band.material_override = white
+		root.add_child(knee_band)
 
 func _uniform_material(color: Color, metallic: float = 0.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
