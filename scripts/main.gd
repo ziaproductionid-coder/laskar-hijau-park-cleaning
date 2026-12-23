@@ -41,6 +41,7 @@ var selected_tool := "Kantong sampah"
 var nearby_task: Node3D
 var tasks: Array[Node3D] = []
 var tool_buttons: Array[Button] = []
+var game_clock := 0.0
 
 func _ready() -> void:
 	_build_world()
@@ -53,6 +54,12 @@ func _process(_delta: float) -> void:
 	# tidak ikut berputar setiap kali karakter menghadap arah gerak.
 	if is_instance_valid(player) and is_instance_valid(camera_rig):
 		camera_rig.global_position = player.global_position + Vector3(0, 2.8, 0)
+	game_clock += get_process_delta_time()
+	for task in tasks:
+		if is_instance_valid(task) and not task.get_meta("done"):
+			var visual := task.get_node_or_null("Visual") as Node3D
+			if visual:
+				visual.position.y = 0.12 + sin(game_clock * 2.4 + task.position.x) * 0.07
 	_update_nearby_task()
 
 func _physics_process(delta: float) -> void:
@@ -420,17 +427,89 @@ func _add_task(pos: Vector3, title: String, required_tool: String, color: Color)
 	task.set_meta("required_tool", required_tool)
 	task.set_meta("done", false)
 	add_child(task)
-	var marker := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.35
-	mesh.height = 0.55
-	marker.mesh = mesh
+
+	var visual := Node3D.new()
+	visual.name = "Visual"
+	task.add_child(visual)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.emission_enabled = true
-	material.emission = color * 0.25
-	marker.material_override = material
-	task.add_child(marker)
+	material.roughness = 0.82
+	var dark_material := StandardMaterial3D.new()
+	dark_material.albedo_color = Color(0.12, 0.14, 0.12)
+
+	match required_tool:
+		"Kantong sampah":
+			var body := MeshInstance3D.new()
+			var bottle := CapsuleMesh.new()
+			bottle.radius = 0.13
+			bottle.height = 0.52
+			body.mesh = bottle
+			body.rotation_degrees.z = 72
+			body.material_override = material
+			visual.add_child(body)
+			var cap := MeshInstance3D.new()
+			var cap_mesh := CylinderMesh.new()
+			cap_mesh.top_radius = 0.045
+			cap_mesh.bottom_radius = 0.045
+			cap_mesh.height = 0.07
+			cap.mesh = cap_mesh
+			cap.position = Vector3(0.16, 0.2, 0)
+			cap.material_override = dark_material
+			visual.add_child(cap)
+		"Gunting pangkas", "Selang air":
+			var stem := MeshInstance3D.new()
+			var stem_mesh := CylinderMesh.new()
+			stem_mesh.top_radius = 0.035
+			stem_mesh.bottom_radius = 0.06
+			stem_mesh.height = 0.58
+			stem.mesh = stem_mesh
+			stem.position.y = 0.18
+			stem.material_override = dark_material
+			visual.add_child(stem)
+			for i in range(5):
+				var leaf := MeshInstance3D.new()
+				var leaf_mesh := SphereMesh.new()
+				leaf_mesh.radius = 0.22
+				leaf_mesh.height = 0.38
+				leaf.mesh = leaf_mesh
+				leaf.position = Vector3(cos(i * TAU / 5.0) * 0.2, 0.28 + float(i % 2) * 0.12, sin(i * TAU / 5.0) * 0.2)
+				leaf.scale = Vector3(0.8, 0.65, 0.8)
+				leaf.material_override = material
+				visual.add_child(leaf)
+		"Mesin pangkas dahan", "Mesin potong pohon":
+			var log := MeshInstance3D.new()
+			var log_mesh := CylinderMesh.new()
+			log_mesh.top_radius = 0.18
+			log_mesh.bottom_radius = 0.22
+			log_mesh.height = 0.62
+			log.mesh = log_mesh
+			log.rotation_degrees.z = 90
+			log.material_override = material
+			visual.add_child(log)
+		"Mesin babat rumput":
+			for i in range(7):
+				var blade := MeshInstance3D.new()
+				var blade_mesh := BoxMesh.new()
+				blade_mesh.size = Vector3(0.07, 0.5, 0.035)
+				blade.mesh = blade_mesh
+				blade.position = Vector3(cos(i * TAU / 7.0) * 0.18, 0.12, sin(i * TAU / 7.0) * 0.18)
+				blade.rotation.z = -0.22
+				blade.material_override = material
+				visual.add_child(blade)
+
+	# Cincin penanda tetap terlihat dari jarak dekat, tanpa menutupi objek tugas.
+	var ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.42
+	ring_mesh.outer_radius = 0.49
+	ring.mesh = ring_mesh
+	ring.position.y = -0.18
+	var ring_material := StandardMaterial3D.new()
+	ring_material.albedo_color = color.lightened(0.18)
+	ring_material.emission_enabled = true
+	ring_material.emission = color * 0.18
+	ring.material_override = ring_material
+	visual.add_child(ring)
 	tasks.append(task)
 	total_tasks += 1
 
@@ -461,7 +540,17 @@ func _do_task() -> void:
 	if selected_tool != required:
 		return
 	nearby_task.set_meta("done", true)
-	nearby_task.queue_free()
+	var finished_task := nearby_task
+	nearby_task = null
+	var visual := finished_task.get_node_or_null("Visual") as Node3D
+	if visual:
+		var tween := create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(visual, "scale", Vector3(0.05, 0.05, 0.05), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tween.tween_property(visual, "position", visual.position + Vector3(0, 0.8, 0), 0.28)
+		tween.chain().tween_callback(finished_task.queue_free)
+	else:
+		finished_task.queue_free()
 	score += 100
 	completed_tasks += 1
 	_update_hud()
