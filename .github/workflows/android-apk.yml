@@ -58,9 +58,9 @@ jobs:
 
       - name: Verify Godot Android settings
         run: |
-          test -f "$HOME/.config/godot/editor_settings-4.4.tres"
+          test -f "$HOME/.config/godot/editor_settings-4.5.tres"
           test -f "$HOME/.android/debug.keystore"
-          grep -E 'android_sdk_path|java_sdk_path|debug_keystore' "$HOME/.config/godot/editor_settings-4.4.tres"
+          grep -E 'android_sdk_path|java_sdk_path|debug_keystore' "$HOME/.config/godot/editor_settings-4.5.tres"
           godot --version
           java -version
 
