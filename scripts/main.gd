@@ -539,7 +539,7 @@ func _add_laskar_uniform_details(root: Node3D) -> void:
 	# Identitas instansi pada punggung seragam.
 	var back_text := Label3D.new()
 	back_text.name = "TulisanDinasPertamanan"
-	back_text.text = "DINAS PERTAMANAN DAN HUTAN KOTA\\nPROVINSI DKI JAKARTA"
+	back_text.text = "DINAS PERTAMANAN DAN HUTAN KOTA\nPROVINSI DKI JAKARTA"
 	back_text.font_size = 22
 	back_text.pixel_size = 0.0024
 	back_text.modulate = Color(0.92, 0.96, 0.90)
