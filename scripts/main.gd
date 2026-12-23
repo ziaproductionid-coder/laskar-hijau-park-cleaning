@@ -229,10 +229,10 @@ func _apply_laskar_uniform_tint(root: Node) -> void:
 		var mesh_node := node as MeshInstance3D
 		if mesh_node.mesh == null:
 			continue
-		var label := mesh_node.name
+		var label: String = str(mesh_node.name)
 		if label.begins_with("mesh_") or label.is_valid_int():
 			if mesh_node.get_parent():
-				label = mesh_node.get_parent().name
+				label = str(mesh_node.get_parent().name)
 		if outfit_parts.has(label):
 			mesh_node.visible = outfit_parts[label]
 		for surface_index in range(mesh_node.mesh.get_surface_count()):
