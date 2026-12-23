@@ -163,8 +163,8 @@ func _build_player() -> void:
 	player.position = Vector3(0, 0.0, 15)
 	add_child(player)
 
-	# Model humanoid rigged dari GLB eksternal (CC0), bukan mesh kapsul buatan.
-	var model_scene := load("res://assets/road_worker.glb") as PackedScene
+	# Arjun dari Avatar Studio (Microsoft Rocketbox, lisensi MIT).
+	var model_scene := load("res://assets/arjun_laskar.glb") as PackedScene
 	if model_scene:
 		player_model = model_scene.instantiate() as Node3D
 		player_model.name = "ModelManusiaLaskarHijau"
@@ -182,7 +182,7 @@ func _build_player() -> void:
 				if walk_animation_name == "" and "walk" in lower_name:
 					walk_animation_name = animation_name
 	else:
-		push_warning("Model humanoid tidak ditemukan; periksa assets/road_worker.glb")
+		push_warning("Model Arjun tidak ditemukan; periksa assets/arjun_laskar.glb")
 
 	# Bersihkan visual prosedural lama agar tidak bertumpuk dengan model manusia.
 	for child in player.get_children():
@@ -217,19 +217,37 @@ func _build_player() -> void:
 	camera_rig.add_child(camera)
 
 func _apply_laskar_uniform_tint(root: Node) -> void:
+	# Pilih atasan kemeja dan celana modular Arjun; sembunyikan pakaian bawaan.
+	var outfit_parts := {
+		"Outfit_original": false, "Skin_original": false,
+		"Outfit_formal": false, "Skin_formal": false,
+		"Top_shirt": true, "Skin_shirt": true,
+		"Top_tee": false, "Skin_tee": false,
+		"Trousers": true, "Shoes": true
+	}
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
 		if mesh_node.mesh == null:
 			continue
+		var label := mesh_node.name
+		if label.begins_with("mesh_") or label.is_valid_int():
+			if mesh_node.get_parent():
+				label = mesh_node.get_parent().name
+		if outfit_parts.has(label):
+			mesh_node.visible = outfit_parts[label]
 		for surface_index in range(mesh_node.mesh.get_surface_count()):
 			var source_material := mesh_node.get_active_material(surface_index) as StandardMaterial3D
 			if source_material == null:
 				continue
 			var material := source_material.duplicate() as StandardMaterial3D
-			var color := material.albedo_color
-			# Bagian kuning seragam/helm diubah menjadi hijau Laskar Hijau.
-			if color.r > 0.55 and color.g > 0.45 and color.b < 0.42:
-				material.albedo_color = Color(0.025, 0.30, 0.10, color.a)
+			match label:
+				"Top_shirt":
+					# Hijau tua Laskar Hijau; tekstur kain dan lipatan asli tetap dipakai.
+					material.albedo_color = Color(0.055, 0.34, 0.13, material.albedo_color.a)
+				"Trousers":
+					material.albedo_color = Color(0.035, 0.04, 0.045, material.albedo_color.a)
+				"Shoes":
+					material.albedo_color = Color(0.025, 0.025, 0.03, material.albedo_color.a)
 			mesh_node.set_surface_override_material(surface_index, material)
 
 func _build_hud() -> void:
