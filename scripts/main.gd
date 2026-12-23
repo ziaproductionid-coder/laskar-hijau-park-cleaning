@@ -317,6 +317,26 @@ func _add_laskar_uniform_details(root: Node3D) -> void:
 		side_accent.material_override = light_green
 		root.add_child(side_accent)
 
+		# List reflektif melingkar di area lengan atas, mengikuti siluet lengan.
+		var sleeve_band := MeshInstance3D.new()
+		var sleeve_mesh := TorusMesh.new()
+		sleeve_mesh.inner_radius = maxf(w * 0.075, 0.045)
+		sleeve_mesh.outer_radius = sleeve_mesh.inner_radius + 0.009
+		sleeve_band.mesh = sleeve_mesh
+		sleeve_band.rotation.x = PI / 2.0
+		sleeve_band.position = Vector3(cx + side * w * 0.315, low_y + h * 0.715, front_z * 0.70)
+		sleeve_band.material_override = reflective
+		root.add_child(sleeve_band)
+
+		# Garis hijau muda memanjang pada sisi luar lengan.
+		var sleeve_accent := MeshInstance3D.new()
+		var sleeve_accent_mesh := BoxMesh.new()
+		sleeve_accent_mesh.size = Vector3(maxf(w * 0.014, 0.009), h * 0.105, maxf(d * 0.012, 0.008))
+		sleeve_accent.mesh = sleeve_accent_mesh
+		sleeve_accent.position = Vector3(cx + side * w * 0.355, low_y + h * 0.765, front_z * 0.70)
+		sleeve_accent.material_override = light_green
+		root.add_child(sleeve_accent)
+
 	# Pita reflektif pada kedua kaki celana bagian bawah.
 	var leg_offset: float = maxf(w * 0.085, 0.075)
 	for side in [-1.0, 1.0]:
