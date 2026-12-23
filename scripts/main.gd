@@ -57,12 +57,13 @@ func _ready() -> void:
 	_build_hud()
 	_update_hud()
 
-func _process(_delta: float) -> void:
-	# Kamera berada di root scene, bukan anak karakter, agar yaw kamera
-	# tidak ikut berputar setiap kali karakter menghadap arah gerak.
+func _process(delta: float) -> void:
+	# Kamera berada di root scene, bukan anak karakter. Ikuti pemain dengan
+	# damping halus agar gerakan kamera terasa lebih sinematik di perangkat sentuh.
 	if is_instance_valid(player) and is_instance_valid(camera_rig):
-		camera_rig.global_position = player.global_position + Vector3(0, 2.8, 0)
-	game_clock += get_process_delta_time()
+		var camera_target := player.global_position + Vector3(0, 2.8, 0)
+		camera_rig.global_position = camera_rig.global_position.lerp(camera_target, 1.0 - exp(-7.5 * delta))
+	game_clock += delta
 	for task in tasks:
 		if is_instance_valid(task) and not task.get_meta("done"):
 			var visual := task.get_node_or_null("Visual") as Node3D
@@ -86,8 +87,11 @@ func _physics_process(delta: float) -> void:
 	var right := Vector3(-forward.z, 0.0, forward.x)
 	var direction := (right * input_dir.x + forward * input_dir.y).normalized()
 	var speed := RUN_SPEED if is_running else WALK_SPEED
-	player.velocity.x = direction.x * speed
-	player.velocity.z = direction.z * speed
+	# Akselerasi dan deselerasi bertahap menghindari gerakan robotik yang
+	# langsung mencapai kecepatan penuh setiap joystick disentuh.
+	var acceleration := 13.0 if direction.length() > 0.1 else 18.0
+	player.velocity.x = move_toward(player.velocity.x, direction.x * speed, acceleration * delta)
+	player.velocity.z = move_toward(player.velocity.z, direction.z * speed, acceleration * delta)
 	if not player.is_on_floor():
 		player.velocity.y -= GRAVITY * delta
 	else:
@@ -150,12 +154,20 @@ func _build_world() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.78, 0.84, 0.92)
 	environment.ambient_light_energy = 0.8
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.05
+	environment.tonemap_white = 1.15
+	world_env.name = "WorldEnvironment"
 	world_env.environment = environment
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	sun.light_energy = 1.1
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 45.0
+	sun.light_angular_distance = 0.35
+	sun.name = "DirectionalLight3D"
 	add_child(sun)
 
 
