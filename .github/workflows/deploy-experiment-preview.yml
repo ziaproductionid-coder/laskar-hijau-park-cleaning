@@ -1,0 +1,104 @@
+name: Deploy Experiment Preview
+
+on:
+  push:
+    branches:
+      - experiment/garden-reference
+    paths:
+      - "**.gd"
+      - "**.tscn"
+      - "**.tres"
+      - "project.godot"
+      - "export_presets.cfg"
+      - ".github/workflows/deploy-experiment-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout stable main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: stable
+
+      - name: Checkout experiment
+        uses: actions/checkout@v4
+        with:
+          ref: experiment/garden-reference
+          path: experiment
+
+      - name: Set up Godot and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.5.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Download Arjun model for both builds
+        run: |
+          for dir in stable experiment; do
+            mkdir -p "$dir/assets"
+            curl --fail --location --retry 3 "https://raw.githubusercontent.com/memoriesrohit/avatar-studio/main/models/arjun_smart.glb" -o "$dir/assets/arjun_laskar.glb"
+            test -s "$dir/assets/arjun_laskar.glb"
+          done
+
+      - name: Import stable project
+        run: godot --headless --editor --path stable --quit
+
+      - name: Export stable site
+        run: |
+          mkdir -p build/site
+          godot --headless --verbose --path stable --export-release "Web" "$GITHUB_WORKSPACE/build/site/index.html"
+          test -s build/site/index.html
+
+      - name: Import experiment project
+        run: godot --headless --editor --path experiment --quit
+
+      - name: Export experiment preview
+        run: |
+          mkdir -p build/site/preview
+          godot --headless --verbose --path experiment --export-release "Web" "$GITHUB_WORKSPACE/build/site/preview/index.html"
+          test -s build/site/preview/index.html
+
+      - name: Add preview landing page
+        run: |
+          cat > build/site/preview-info.html <<'EOF'
+          <!doctype html>
+          <html lang="id">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>Laskar Hijau - Preview Eksperimen</title>
+          <body style="font-family:system-ui;max-width:680px;margin:40px auto;padding:0 18px;line-height:1.5">
+          <h1>Preview Eksperimen Laskar Hijau</h1>
+          <p>Ini versi uji coba dari branch experiment/garden-reference. Versi utama tetap tersedia di halaman depan.</p>
+          <p><a href="./preview/">Buka game preview</a></p>
+          <p><a href="./">Kembali ke demo utama</a></p>
+          </body></html>
+          EOF
+
+      - name: Upload combined GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy combined site with experiment preview
+        id: deployment
+        uses: actions/deploy-pages@v4
