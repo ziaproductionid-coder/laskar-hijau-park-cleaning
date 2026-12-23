@@ -186,9 +186,9 @@ func _build_realistic_park_details() -> void:
 	]
 	# Tepi jalur batu memberi batas visual antara rumput dan pedestrian.
 	for side in [-1.0, 1.0]:
-		_add_box(Vector3(side * 5.12, 0.045, 0), Vector3(0.16, 0.12, 34), path_edge)
+		_add_box(Vector3(side * 5.12, 0.045, 0), Vector3(0.16, 0.12, 34), Color(0.48, 0.43, 0.34))
 		# Bed tanaman memanjang di sisi jalur.
-		_add_box(Vector3(side * 8.3, 0.08, 0), Vector3(1.7, 0.12, 30), soil_mat)
+		_add_box(Vector3(side * 8.3, 0.08, 0), Vector3(1.7, 0.12, 30), Color(0.24, 0.16, 0.095))
 		for i in range(18):
 			var z := -14.0 + float(i) * 1.65
 			_add_shrub(Vector3(side * (7.7 + float(i % 3) * 0.32), 0.12, z), 0.42 + float(i % 2) * 0.12, hedge_mat, hedge_light)
