@@ -760,76 +760,114 @@ func _ensure_held_tool() -> void:
 		held_tool.queue_free()
 	held_tool = Node3D.new()
 	held_tool.name = "AlatAktif"
-	held_tool.position = Vector3(0.58, 0.92, -0.28)
+	held_tool.position = Vector3(0.38, 1.02, 0.34)
 	player.add_child(held_tool)
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.16, 0.18, 0.17)
-	var grip := StandardMaterial3D.new()
-	grip.albedo_color = Color(0.12, 0.34, 0.16)
-	var accent := StandardMaterial3D.new()
-	accent.albedo_color = Color(0.78, 0.82, 0.12)
-	var shaft := MeshInstance3D.new()
-	var shaft_mesh := CylinderMesh.new()
-	shaft_mesh.top_radius = 0.035
-	shaft_mesh.bottom_radius = 0.045
-	shaft_mesh.height = 0.58
-	shaft.mesh = shaft_mesh
-	shaft.rotation.z = PI / 2.0
-	shaft.material_override = grip
-	held_tool.add_child(shaft)
+
+	var steel := _tool_material(Color(0.20, 0.23, 0.24), 0.62)
+	var dark_steel := _tool_material(Color(0.055, 0.065, 0.07), 0.35)
+	var green := _tool_material(Color(0.10, 0.34, 0.15))
+	var rubber := _tool_material(Color(0.035, 0.045, 0.04))
+	var safety_orange := _tool_material(Color(0.92, 0.34, 0.045))
+	var bag_mat := _tool_material(Color(0.10, 0.17, 0.12, 0.92))
+	var water_mat := _tool_material(Color(0.10, 0.48, 0.86), 0.15)
+
 	match selected_tool:
 		"Kantong sampah":
-			var bag := MeshInstance3D.new()
-			var bag_mesh := BoxMesh.new()
-			bag_mesh.size = Vector3(0.32, 0.38, 0.18)
-			bag.mesh = bag_mesh
-			bag.position = Vector3(0.28, -0.18, 0)
-			bag.material_override = accent
-			held_tool.add_child(bag)
+			_tool_part("Kantong", _tool_sphere(Vector3(0.23, 0.29, 0.14)), Vector3(0.22, -0.18, 0), Vector3.ZERO, bag_mat)
+			_tool_part("Bibir kantong", _tool_cylinder(0.115, 0.115, 0.035), Vector3(0.22, -0.015, 0), Vector3.ZERO, rubber)
+			for side in [-1.0, 1.0]:
+				var handle := _tool_part("Pegangan kantong", _tool_torus(0.052, 0.012), Vector3(0.22 + side * 0.065, 0.035, 0), Vector3(PI / 2.0, 0, 0), green)
+				handle.scale = Vector3(0.8, 1.0, 0.8)
 		"Gunting pangkas":
 			for side in [-1.0, 1.0]:
-				var blade := MeshInstance3D.new()
-				var blade_mesh := BoxMesh.new()
-				blade_mesh.size = Vector3(0.48, 0.035, 0.045)
-				blade.mesh = blade_mesh
-				blade.position = Vector3(0.42, side * 0.11, 0)
-				blade.rotation.z = side * 0.22
-				blade.material_override = metal
-				held_tool.add_child(blade)
-		"Mesin pangkas dahan", "Mesin potong pohon":
-			var motor := MeshInstance3D.new()
-			var motor_mesh := BoxMesh.new()
-			motor_mesh.size = Vector3(0.38, 0.22, 0.2)
-			motor.mesh = motor_mesh
-			motor.position = Vector3(0.26, 0, 0)
-			motor.material_override = accent
-			held_tool.add_child(motor)
-			var bar := MeshInstance3D.new()
-			var bar_mesh := BoxMesh.new()
-			bar_mesh.size = Vector3(0.62, 0.07, 0.09)
-			bar.mesh = bar_mesh
-			bar.position = Vector3(0.68, 0.02, 0)
-			bar.material_override = metal
-			held_tool.add_child(bar)
+				_tool_part("Gagang gunting", _tool_torus(0.075, 0.018), Vector3(-0.10, side * 0.10, 0), Vector3(0, 0, side * 0.18), green)
+				_tool_part("Bilah gunting", _tool_box(Vector3(0.39, 0.025, 0.018)), Vector3(0.25, side * 0.045, 0), Vector3(0, 0, -side * 0.13), steel)
+			_tool_part("Poros gunting", _tool_cylinder(0.035, 0.035, 0.045), Vector3(0.04, 0, 0.015), Vector3(PI / 2.0, 0, 0), safety_orange)
+		"Mesin pangkas dahan":
+			_tool_part("Bodi mesin pangkas", _tool_sphere(Vector3(0.22, 0.16, 0.13)), Vector3(-0.02, 0, 0), Vector3.ZERO, safety_orange)
+			_tool_part("Pegangan depan", _tool_torus(0.105, 0.018), Vector3(-0.12, 0.16, 0), Vector3(PI / 2.0, 0, 0), rubber)
+			_tool_part("Gagang belakang", _tool_cylinder(0.025, 0.025, 0.19), Vector3(-0.20, -0.08, 0), Vector3(0, 0, PI / 2.0), green)
+			_tool_part("Bilah pangkas", _tool_box(Vector3(0.48, 0.055, 0.045)), Vector3(0.36, 0.015, 0), Vector3(0, 0, 0), dark_steel)
+			for x in range(5):
+				_tool_part("Gigi bilah", _tool_box(Vector3(0.035, 0.045, 0.055)), Vector3(0.17 + x * 0.085, 0.052, 0), Vector3.ZERO, steel)
+		"Mesin potong pohon":
+			_tool_part("Bodi gergaji mesin", _tool_sphere(Vector3(0.22, 0.17, 0.14)), Vector3(-0.02, 0, 0), Vector3.ZERO, safety_orange)
+			_tool_part("Penutup mesin", _tool_sphere(Vector3(0.13, 0.105, 0.12)), Vector3(-0.04, 0.015, 0.025), Vector3.ZERO, green)
+			_tool_part("Pegangan atas", _tool_torus(0.12, 0.018), Vector3(-0.03, 0.19, 0), Vector3(PI / 2.0, 0, 0), rubber)
+			_tool_part("Pegangan belakang", _tool_cylinder(0.025, 0.025, 0.20), Vector3(-0.22, -0.12, 0), Vector3(0, 0, PI / 2.0), rubber)
+			_tool_part("Pedang gergaji", _tool_box(Vector3(0.57, 0.065, 0.045)), Vector3(0.39, 0.015, 0), Vector3.ZERO, dark_steel)
+			for x in range(11):
+				_tool_part("Mata rantai", _tool_box(Vector3(0.025, 0.012, 0.055)), Vector3(0.13 + x * 0.052, 0.052, 0), Vector3.ZERO, steel)
 		"Mesin babat rumput":
-			var guard := MeshInstance3D.new()
-			var guard_mesh := BoxMesh.new()
-			guard_mesh.size = Vector3(0.42, 0.08, 0.16)
-			guard.mesh = guard_mesh
-			guard.position = Vector3(0.58, -0.22, 0)
-			guard.material_override = accent
-			held_tool.add_child(guard)
+			_tool_part("Mesin gendong", _tool_sphere(Vector3(0.17, 0.22, 0.13)), Vector3(-0.28, -0.08, 0), Vector3.ZERO, safety_orange)
+			_tool_part("Tangki bahan bakar", _tool_box(Vector3(0.20, 0.12, 0.15)), Vector3(-0.30, 0.12, 0), Vector3.ZERO, green)
+			_tool_part("Batang mesin babat", _tool_cylinder(0.025, 0.025, 0.95), Vector3(0.34, -0.04, 0), Vector3(0, 0, PI / 2.0), steel)
+			_tool_part("Gagang kendali", _tool_cylinder(0.022, 0.022, 0.32), Vector3(0.10, 0.14, 0), Vector3(0, 0, PI / 2.0), rubber)
+			_tool_part("Pelindung mata potong", _tool_sphere(Vector3(0.13, 0.055, 0.12)), Vector3(0.83, -0.13, 0), Vector3.ZERO, green)
+			_tool_part("Kepala pemotong", _tool_cylinder(0.10, 0.10, 0.045), Vector3(0.90, -0.18, 0), Vector3(PI / 2.0, 0, 0), dark_steel)
 		"Selang air":
-			var nozzle := MeshInstance3D.new()
-			var nozzle_mesh := CylinderMesh.new()
-			nozzle_mesh.top_radius = 0.025
-			nozzle_mesh.bottom_radius = 0.075
-			nozzle_mesh.height = 0.24
-			nozzle.mesh = nozzle_mesh
-			nozzle.position = Vector3(0.43, 0, 0)
-			nozzle.rotation.z = PI / 2.0
-			nozzle.material_override = metal
-			held_tool.add_child(nozzle)
+			_tool_part("Gulungan selang", _tool_torus(0.18, 0.035), Vector3(-0.10, -0.05, 0), Vector3(PI / 2.0, 0, 0), green)
+			_tool_part("Selang pendek", _tool_cylinder(0.025, 0.025, 0.38), Vector3(0.18, -0.04, 0), Vector3(0, 0, PI / 2.0), green)
+			_tool_part("Pegangan nozzle", _tool_cylinder(0.035, 0.035, 0.20), Vector3(0.40, -0.02, 0), Vector3(0, 0, PI / 2.0), rubber)
+			_tool_part("Kepala semprot", _tool_cylinder(0.025, 0.065, 0.16), Vector3(0.55, -0.02, 0), Vector3(0, 0, PI / 2.0), steel)
+			_tool_part("Pengunci nozzle", _tool_cylinder(0.045, 0.045, 0.035), Vector3(0.39, -0.02, 0), Vector3(0, 0, PI / 2.0), safety_orange)
+
+func _tool_material(color: Color, metallic: float = 0.0) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.metallic = metallic
+	material.roughness = 0.68
+	return material
+
+func _tool_part(part_name: String, mesh: Mesh, part_position: Vector3, part_rotation: Vector3, material: Material) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	part.mesh = mesh
+	part.position = part_position
+	part.rotation = part_rotation
+	part.material_override = material
+	held_tool.add_child(part)
+	return part
+
+func _tool_box(dimensions: Vector3) -> BoxMesh:
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	return mesh
+
+func _tool_sphere(dimensions: Vector3) -> SphereMesh:
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	var instance_scale := dimensions * 2.0
+	# Skala diterapkan pada mesh agar helper tetap mengembalikan Mesh.
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	return _scaled_tool_mesh(mesh, instance_scale)
+
+func _scaled_tool_mesh(source: Mesh, dimensions: Vector3) -> Mesh:
+	var box := BoxMesh.new()
+	box.size = dimensions
+	# MeshInstance menerima mesh saja; gunakan SphereMesh dengan ukuran radius/height
+	# yang mendekati dimensi target tanpa node tambahan.
+	if source is SphereMesh:
+		var sphere := source as SphereMesh
+		sphere.radius = maxf(dimensions.x, dimensions.z) * 0.5
+		sphere.height = dimensions.y
+		return sphere
+	return box
+
+func _tool_cylinder(top_radius: float, bottom_radius: float, height: float) -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = top_radius
+	mesh.bottom_radius = bottom_radius
+	mesh.height = height
+	return mesh
+
+func _tool_torus(radius: float, thickness: float) -> TorusMesh:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = radius - thickness
+	mesh.outer_radius = radius + thickness
+	return mesh
 
 func _play_work_animation() -> void:
 	work_animation_time = 0.65
