@@ -49,6 +49,10 @@ func _ready() -> void:
 	_update_hud()
 
 func _process(_delta: float) -> void:
+	# Kamera berada di root scene, bukan anak karakter, agar yaw kamera
+	# tidak ikut berputar setiap kali karakter menghadap arah gerak.
+	if is_instance_valid(player) and is_instance_valid(camera_rig):
+		camera_rig.global_position = player.global_position + Vector3(0, 2.8, 0)
 	_update_nearby_task()
 
 func _physics_process(delta: float) -> void:
@@ -61,7 +65,7 @@ func _physics_process(delta: float) -> void:
 	if move_vector.length() > 0.05:
 		input_dir = move_vector
 	input_dir = input_dir.limit_length(1.0)
-	var yaw := camera_rig.rotation.y if is_instance_valid(camera_rig) else 0.0
+	var yaw := camera_rig.global_rotation.y if is_instance_valid(camera_rig) else 0.0
 	var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right := Vector3(-forward.z, 0.0, forward.x)
 	var direction := (right * input_dir.x + forward * input_dir.y).normalized()
@@ -73,7 +77,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		player.velocity.y = 0.0
 	if direction.length() > 0.1:
-		player.rotation.y = atan2(direction.x, direction.z)
+		# Model karakter menghadap sumbu -Z; gunakan arah hadap yang sama
+		# dengan vektor gerak agar tidak terlihat berjalan mundur.
+		player.rotation.y = atan2(direction.x, -direction.z)
 	player.move_and_slide()
 	if Input.is_action_just_pressed("interact"):
 		_do_task()
@@ -183,9 +189,9 @@ func _build_player() -> void:
 
 	camera_rig = Node3D.new()
 	camera_rig.name = "FollowCameraRig"
-	camera_rig.position = Vector3(0, 2.8, 0)
+	camera_rig.position = player.position + Vector3(0, 2.8, 0)
 	camera_rig.rotation.x = camera_pitch
-	player.add_child(camera_rig)
+	add_child(camera_rig)
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 0.2, 6.2)
 	camera.look_at_from_position(camera.position, Vector3(0, 0.2, 0))
