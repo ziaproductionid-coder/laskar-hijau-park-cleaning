@@ -20,6 +20,10 @@ var camera: Camera3D
 var camera_rig: Node3D
 var camera_pitch := -0.22
 var camera_touch_id := -1
+var joystick_touch_id := -1
+var joystick_base: Panel
+var joystick_knob: Panel
+var joystick_center := Vector2.ZERO
 var camera_last_pos := Vector2.ZERO
 var run_button: Button
 var is_running := false
@@ -52,14 +56,14 @@ func _physics_process(delta: float) -> void:
 		return
 	var input_dir := Vector2(
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
+		Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
 	)
 	if move_vector.length() > 0.05:
 		input_dir = move_vector
 	input_dir = input_dir.limit_length(1.0)
 	var yaw := camera_rig.rotation.y if is_instance_valid(camera_rig) else 0.0
-	var forward := Vector3(sin(yaw), 0.0, cos(yaw))
-	var right := Vector3(forward.z, 0.0, -forward.x)
+	var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var right := Vector3(-forward.z, 0.0, forward.x)
 	var direction := (right * input_dir.x + forward * input_dir.y).normalized()
 	var speed := RUN_SPEED if is_running else WALK_SPEED
 	player.velocity.x = direction.x * speed
@@ -231,11 +235,22 @@ func _build_hud() -> void:
 		tool_row.add_child(button)
 		tool_buttons.append(button)
 
-	var joystick_hint := Label.new()
-	joystick_hint.text = "GESER KIRI: GERAK  |  GESER KANAN: KAMERA"
-	joystick_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	joystick_hint.position = Vector2(18, -142)
-	hud.add_child(joystick_hint)
+	var viewport_size := get_viewport().get_visible_rect().size
+	joystick_center = Vector2(108, viewport_size.y - 108)
+	joystick_base = Panel.new()
+	joystick_base.name = "JoystickBase"
+	joystick_base.position = joystick_center - Vector2(70, 70)
+	joystick_base.size = Vector2(140, 140)
+	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	joystick_base.modulate = Color(0.75, 0.9, 0.75, 0.58)
+	hud.add_child(joystick_base)
+	joystick_knob = Panel.new()
+	joystick_knob.name = "JoystickKnob"
+	joystick_knob.position = joystick_center - Vector2(27, 27)
+	joystick_knob.size = Vector2(54, 54)
+	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	joystick_knob.modulate = Color(0.08, 0.42, 0.16, 0.9)
+	hud.add_child(joystick_knob)
 
 	run_button = Button.new()
 	run_button.text = "LARI"
@@ -284,23 +299,56 @@ func _input(event: InputEvent) -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if event.position.x >= viewport_size.x * 0.48 and event.position.y < viewport_size.y - 115:
+			if event.position.x < viewport_size.x * 0.48 and event.position.y > viewport_size.y - 245:
+				joystick_touch_id = event.index
+				_update_joystick(event.position)
+			elif event.position.x >= viewport_size.x * 0.48 and event.position.y < viewport_size.y - 115:
 				camera_touch_id = event.index
 				camera_last_pos = event.position
+		else:
+			if event.index == joystick_touch_id:
+				joystick_touch_id = -1
+				move_vector = Vector2.ZERO
+				_update_joystick_visual(Vector2.ZERO)
+			if event.index == camera_touch_id:
+				camera_touch_id = -1
+	elif event is InputEventScreenDrag:
+		if event.index == joystick_touch_id:
+			_update_joystick(event.position)
 		elif event.index == camera_touch_id:
-			camera_touch_id = -1
-	elif event is InputEventScreenDrag and event.index == camera_touch_id:
-		_rotate_camera(event.position - camera_last_pos)
-		camera_last_pos = event.position
+			_rotate_camera(event.position - camera_last_pos)
+			camera_last_pos = event.position
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed and event.position.x >= viewport_size.x * 0.48 and event.position.y < viewport_size.y - 115:
+		if event.pressed and event.position.x < viewport_size.x * 0.48 and event.position.y > viewport_size.y - 245:
+			joystick_touch_id = 99
+			_update_joystick(event.position)
+		elif event.pressed and event.position.x >= viewport_size.x * 0.48 and event.position.y < viewport_size.y - 115:
 			camera_touch_id = 99
 			camera_last_pos = event.position
-		elif not event.pressed and camera_touch_id == 99:
-			camera_touch_id = -1
-	elif event is InputEventMouseMotion and camera_touch_id == 99 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		_rotate_camera(event.position - camera_last_pos)
-		camera_last_pos = event.position
+		elif not event.pressed:
+			if joystick_touch_id == 99:
+				joystick_touch_id = -1
+				move_vector = Vector2.ZERO
+				_update_joystick_visual(Vector2.ZERO)
+			if camera_touch_id == 99:
+				camera_touch_id = -1
+	elif event is InputEventMouseMotion:
+		if joystick_touch_id == 99 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_update_joystick(event.position)
+		elif camera_touch_id == 99 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_rotate_camera(event.position - camera_last_pos)
+			camera_last_pos = event.position
+
+func _update_joystick(screen_position: Vector2) -> void:
+	var offset := screen_position - joystick_center
+	if offset.length() > 52.0:
+		offset = offset.normalized() * 52.0
+	move_vector = Vector2(offset.x / 52.0, -offset.y / 52.0)
+	_update_joystick_visual(offset)
+
+func _update_joystick_visual(offset: Vector2) -> void:
+	if is_instance_valid(joystick_knob):
+		joystick_knob.position = joystick_center + offset - Vector2(27, 27)
 
 func _rotate_camera(delta: Vector2) -> void:
 	if not is_instance_valid(camera_rig):
