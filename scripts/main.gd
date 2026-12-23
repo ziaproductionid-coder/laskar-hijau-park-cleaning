@@ -134,6 +134,7 @@ func _build_world() -> void:
 	_add_lamp(Vector3(-3.5, 0, -8))
 	_add_lamp(Vector3(3.5, 0, 6))
 	_add_sign(Vector3(0, 0, -17))
+	_build_realistic_park_details()
 
 	_add_task(Vector3(-2.0, 0.3, -4.0), "Sampah plastik", "Kantong sampah", Color(0.95, 0.75, 0.12))
 	_add_task(Vector3(2.0, 0.3, 1.0), "Sampah kertas", "Kantong sampah", Color(0.82, 0.82, 0.78))
@@ -156,6 +157,126 @@ func _build_world() -> void:
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	sun.light_energy = 1.1
 	add_child(sun)
+
+
+func _build_realistic_park_details() -> void:
+	# Lapisan taman tambahan: tepian jalur, bed tanaman, semak, bunga,
+	# batu alam dan detail vegetasi. Dibuat ringan agar tetap ramah Android.
+	var path_edge := _uniform_material(Color(0.48, 0.43, 0.34))
+	var hedge_mat := _uniform_material(Color(0.075, 0.27, 0.105))
+	var hedge_light := _uniform_material(Color(0.12, 0.39, 0.14))
+	var soil_mat := _uniform_material(Color(0.24, 0.16, 0.095))
+	var flower_colors: Array[Color] = [
+		Color(0.92, 0.36, 0.30), Color(0.98, 0.76, 0.20),
+		Color(0.82, 0.56, 0.82), Color(0.95, 0.88, 0.70)
+	]
+	# Tepi jalur batu memberi batas visual antara rumput dan pedestrian.
+	for side in [-1.0, 1.0]:
+		_add_box(Vector3(side * 5.12, 0.045, 0), Vector3(0.16, 0.12, 34), path_edge)
+		# Bed tanaman memanjang di sisi jalur.
+		_add_box(Vector3(side * 8.3, 0.08, 0), Vector3(1.7, 0.12, 30), soil_mat)
+		for i in range(18):
+			var z := -14.0 + float(i) * 1.65
+			_add_shrub(Vector3(side * (7.7 + float(i % 3) * 0.32), 0.12, z), 0.42 + float(i % 2) * 0.12, hedge_mat, hedge_light)
+			if i % 3 == 0:
+				_add_flower_clump(Vector3(side * 8.55, 0.15, z + 0.5), flower_colors[i % flower_colors.size()])
+	# Tanaman hias rendah di sekitar bangku dan area terbuka.
+	for i in range(14):
+		var x := -4.4 + float(i % 7) * 1.45
+		var z := -14.0 + float(i / 7) * 27.0
+		_add_shrub(Vector3(x, 0.08, z), 0.32, hedge_mat, hedge_light)
+	# Batu kecil dan rumpun rumput liar sebagai detail permukaan.
+	for i in range(42):
+		var x := -15.0 + float((i * 17) % 29)
+		var z := -15.0 + float((i * 11) % 30)
+		if absf(x) < 5.7:
+			continue
+		var pebble := MeshInstance3D.new()
+		var pebble_mesh := SphereMesh.new()
+		pebble_mesh.radius = 0.10 + float(i % 3) * 0.025
+		pebble_mesh.height = 0.07 + float(i % 2) * 0.025
+		pebble.mesh = pebble_mesh
+		pebble.position = Vector3(x, 0.035, z)
+		pebble.rotation.y = float(i) * 0.71
+		pebble.material_override = _uniform_material(Color(0.36, 0.34, 0.29))
+		add_child(pebble)
+	# Beberapa pohon memiliki tajuk berlapis agar tidak tampak seperti bola tunggal.
+	for pos in [Vector3(-16, 0, -9), Vector3(16, 0, 5), Vector3(-16, 0, 14), Vector3(16, 0, -14)]:
+		_add_tree_detail(pos)
+
+	# Kabut tipis jarak jauh dan bayangan lembut menambah kedalaman suasana.
+	var environment_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if environment_node and environment_node.environment:
+		environment_node.environment.fog_enabled = true
+		environment_node.environment.fog_light_color = Color(0.68, 0.77, 0.68)
+		environment_node.environment.fog_density = 0.006
+	var sun := get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+	if sun:
+		sun.shadow_enabled = true
+		sun.directional_shadow_max_distance = 45.0
+		sun.light_angular_distance = 0.35
+
+func _add_shrub(pos: Vector3, size: float, base_material: Material, light_material: Material) -> void:
+	for i in range(3):
+		var leaf := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = size * (0.52 if i == 1 else 0.43)
+		mesh.height = size * (0.85 if i == 1 else 0.72)
+		leaf.mesh = mesh
+		leaf.position = pos + Vector3((float(i) - 1.0) * size * 0.42, size * (0.30 + float(i % 2) * 0.12), 0)
+		leaf.material_override = light_material if i == 1 else base_material
+		add_child(leaf)
+
+func _add_flower_clump(pos: Vector3, flower_color: Color) -> void:
+	var stem_material := _uniform_material(Color(0.10, 0.30, 0.09))
+	var petal_material := _uniform_material(flower_color)
+	for i in range(5):
+		var stem := MeshInstance3D.new()
+		var stem_mesh := CylinderMesh.new()
+		stem_mesh.top_radius = 0.012
+		stem_mesh.bottom_radius = 0.018
+		stem_mesh.height = 0.30 + float(i % 2) * 0.08
+		stem.mesh = stem_mesh
+		stem.position = pos + Vector3((float(i) - 2.0) * 0.09, 0.16, 0)
+		stem.material_override = stem_material
+		add_child(stem)
+		var bloom := MeshInstance3D.new()
+		var bloom_mesh := SphereMesh.new()
+		bloom_mesh.radius = 0.075
+		bloom_mesh.height = 0.07
+		bloom.mesh = bloom_mesh
+		bloom.position = stem.position + Vector3(0, 0.17, 0)
+		bloom.material_override = petal_material
+		add_child(bloom)
+
+func _add_tree_detail(pos: Vector3) -> void:
+	var trunk_material := _uniform_material(Color(0.25, 0.14, 0.075))
+	var leaf_materials: Array[Material] = [
+		_uniform_material(Color(0.055, 0.25, 0.085)),
+		_uniform_material(Color(0.085, 0.34, 0.11)),
+		_uniform_material(Color(0.13, 0.40, 0.14))
+	]
+	for branch_index in range(3):
+		var branch := MeshInstance3D.new()
+		var branch_mesh := CylinderMesh.new()
+		branch_mesh.top_radius = 0.055
+		branch_mesh.bottom_radius = 0.11
+		branch_mesh.height = 1.55
+		branch.mesh = branch_mesh
+		branch.position = pos + Vector3(0, 2.35, 0)
+		branch.rotation_degrees = Vector3(0, float(branch_index) * 120.0, 48.0)
+		branch.material_override = trunk_material
+		add_child(branch)
+	for i in range(7):
+		var crown := MeshInstance3D.new()
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 0.85 + float(i % 3) * 0.12
+		crown_mesh.height = 1.35 + float(i % 2) * 0.18
+		crown.mesh = crown_mesh
+		var angle := float(i) * TAU / 7.0
+		crown.position = pos + Vector3(cos(angle) * 0.72, 3.05 + float(i % 3) * 0.30, sin(angle) * 0.72)
+		crown.material_override = leaf_materials[i % leaf_materials.size()]
+		add_child(crown)
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
